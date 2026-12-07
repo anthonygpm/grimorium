@@ -20,6 +20,7 @@
     <properties>
         <java.version>21</java.version>
         <springdoc.version>3.0.2</springdoc.version>
+        <evalex.version>3.5.0</evalex.version>
     </properties>
 
     <dependencies>
@@ -64,6 +65,13 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Avaliação das fórmulas dos sistemas (seguro: não executa código Java) -->
+        <dependency>
+            <groupId>com.ezylang</groupId>
+            <artifactId>EvalEx</artifactId>
+            <version>${evalex.version}</version>
         </dependency>
 
         <!-- Contrato da API (OpenAPI), usado para gerar os tipos do front -->

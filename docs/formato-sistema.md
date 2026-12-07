@@ -22,7 +22,7 @@ Propriedades desconhecidas são recusadas, para pegar erros de digitação.
 
 Campos, derivados, recursos e grupos têm uma `chave`: letras minúsculas sem acento, números e `_`, começando por letra (ex.: `mod_forca`). Campos e derivados compartilham o mesmo espaço de nomes, então uma chave não pode se repetir entre eles.
 
-Palavras reservadas: o prefixo `recurso_max_`, os nomes das funções e `true`/`false`.
+Palavras reservadas: o prefixo `recurso_max_`, os nomes das funções e `true`, `false`, `null`, `pi`, `e`.
 
 ### `grupos`
 
@@ -51,7 +51,7 @@ Campos e derivados podem citar um grupo em `"grupo"`. O grupo precisa estar decl
 { "chave": "mod_forca", "rotulo": "Modificador de Força", "formula": "floor((forca - 10) / 2)", "grupo": "atributos" }
 ```
 
-Uma fórmula pode usar qualquer campo ou derivado, inclusive um declarado mais abaixo. Dependências circulares (`a` usa `b`, que usa `a`) serão detectadas pelo avaliador (issue #6).
+Uma fórmula pode usar qualquer campo ou derivado, inclusive um declarado mais abaixo: o motor calcula na ordem das dependências. Dependências circulares (`a` usa `b`, que usa `a`) são recusadas, com o caminho do ciclo na mensagem.
 
 ### `recursos`
 
@@ -64,10 +64,24 @@ Uma fórmula pode usar qualquer campo ou derivado, inclusive um declarado mais a
 ## Fórmulas
 
 - Operadores: `+ - * /`, parênteses, comparações (`< <= > >= == !=`) e lógicos (`&& || !`)
-- Funções: `floor`, `ceil`, `round`, `min`, `max`, `abs` e `IF(condição, se_verdadeiro, se_falso)`
+- Funções: `floor`, `ceiling`, `min`, `max`, `abs` e `IF(condição, se_verdadeiro, se_falso)` (maiúsculas ou minúsculas)
 - Campos booleanos podem ser usados como condição: `IF(prof_atletismo, bonus_proficiencia, 0)`
 
-A validação de agora garante que toda variável e função citada existe. O cálculo e a sintaxe completa entram com o avaliador (issue #6).
+Ao importar, o site verifica que toda variável e função citada existe, que a sintaxe é válida e que não há ciclos.
+
+### Regras de cálculo
+
+| Situação | Resultado |
+| --- | --- |
+| Resultado fracionário | Arredondado **para baixo**, como no D&D e em Ordem Paranormal (`7 / 2` = 3, `-1 / 2` = -1) |
+| Resultado verdadeiro/falso (ex.: `forca > 15`) | 1 ou 0 |
+| Campo sem valor na ficha | Usa o `padrao`; sem padrão, 0 ou `false` |
+| Valor fora de `min`/`max` | Calcula normalmente (o aviso é separado) |
+| Divisão por zero | Erro apontando o valor que não pôde ser calculado |
+
+Palavras reservadas, que não podem ser chave: `true`, `false`, `null`, `pi`, `e` e os nomes das funções.
+
+As fórmulas são calculadas pelo [EvalEx](https://github.com/ezylang/EvalEx), que só faz contas e lógica: uma fórmula não consegue executar código no servidor.
 
 ## Exemplo completo
 

@@ -3,9 +3,7 @@ package io.github.anthonygpm.grimorium.sistema;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
@@ -20,9 +18,8 @@ import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.TipoCampo;
  * Validação estrutural de uma definição de sistema. Devolve TODOS os problemas
  * encontrados, cada um com o caminho no JSON.
  *
- * <p>Fora do escopo daqui (issue #6, avaliador): calcular as fórmulas, checar a sintaxe
- * completa delas e detectar dependências circulares. Aqui só se garante que toda
- * variável e função citada numa fórmula existe.
+ * <p>Fórmulas: toda variável e função citada precisa existir, a sintaxe precisa ser
+ * aceita pelo EvalEx e os derivados não podem depender uns dos outros em ciclo.
  */
 @Component
 public class ValidadorDeSistema {
@@ -31,11 +28,6 @@ public class ValidadorDeSistema {
     static final Pattern PADRAO_CHAVE = Pattern.compile("[a-z][a-z0-9_]{0,49}");
     static final Pattern PADRAO_VERSAO = Pattern.compile("\\d+\\.\\d+\\.\\d+");
 
-    /** Funções aceitas nas fórmulas (as mesmas que o avaliador da #6 vai suportar). */
-    static final Set<String> FUNCOES = Set.of("floor", "ceil", "round", "min", "max", "abs", "if");
-
-    private static final Pattern IDENTIFICADOR = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
-    private static final Set<String> LITERAIS = Set.of("true", "false");
 
     public List<ErroDeDefinicao> validar(DefinicaoSistema definicao) {
         var erros = new Erros();
@@ -51,11 +43,24 @@ public class ValidadorDeSistema {
         // As fórmulas só são checadas depois de conhecer todas as chaves,
         // porque um derivado pode usar outro declarado mais abaixo.
         Set<String> chavesDeFormula = chavesUsaveisEmFormulas(definicao);
+        boolean formulasValidas = true;
         for (int i = 0; i < definicao.derivados().size(); i++) {
-            validarFormula(definicao.derivados().get(i).formula(), "derivados[" + i + "].formula", chavesDeFormula, erros);
+            var derivado = definicao.derivados().get(i);
+            if (derivado != null) {
+                formulasValidas &= validarFormula(derivado.formula(), "derivados[" + i + "].formula", chavesDeFormula, erros);
+            }
+        }
+        // Só procura ciclos quando todas as fórmulas são válidas; antes disso o grafo está incompleto.
+        if (formulasValidas) {
+            OrdemDeCalculo.calcular(definicao.derivados()).ciclo().ifPresent(ciclo -> erros.add(
+                    "derivados[" + ciclo.indice() + "].formula",
+                    "Dependência circular: " + ciclo.descricao() + "."));
         }
         for (int i = 0; i < definicao.recursos().size(); i++) {
-            validarFormula(definicao.recursos().get(i).maximo(), "recursos[" + i + "].maximo", chavesDeFormula, erros);
+            var recurso = definicao.recursos().get(i);
+            if (recurso != null) {
+                validarFormula(recurso.maximo(), "recursos[" + i + "].maximo", chavesDeFormula, erros);
+            }
         }
 
         return erros.lista;
@@ -185,30 +190,31 @@ public class ValidadorDeSistema {
         }
     }
 
-    private void validarFormula(String formula, String caminho, Set<String> chavesConhecidas, Erros erros) {
+    /** @return true se a fórmula passou em todas as checagens */
+    private boolean validarFormula(String formula, String caminho, Set<String> chavesConhecidas, Erros erros) {
         if (vazio(formula)) {
             erros.add(caminho, "Informe a fórmula.");
-            return;
+            return false;
         }
-        Matcher matcher = IDENTIFICADOR.matcher(formula);
-        while (matcher.find()) {
-            String nome = matcher.group();
-            if (ehChamadaDeFuncao(formula, matcher.end())) {
-                if (!FUNCOES.contains(nome.toLowerCase(Locale.ROOT))) {
-                    erros.add(caminho, "Função \"" + nome + "\" não existe. Disponíveis: " + String.join(", ", FUNCOES.stream().sorted().toList()) + ".");
-                }
-            } else if (!LITERAIS.contains(nome) && !chavesConhecidas.contains(nome)) {
-                erros.add(caminho, "\"" + nome + "\" não é um campo nem um derivado deste sistema.");
+        int antes = erros.lista.size();
+        for (String funcao : Formulas.funcoesDesconhecidas(formula)) {
+            erros.add(caminho, "Função \"" + funcao + "\" não existe. Disponíveis: "
+                    + String.join(", ", Formulas.FUNCOES.stream().sorted().toList()) + ".");
+        }
+        for (String variavel : Formulas.variaveis(formula)) {
+            if (!chavesConhecidas.contains(variavel)) {
+                erros.add(caminho, "\"" + variavel + "\" não é um campo nem um derivado deste sistema.");
             }
         }
-    }
-
-    private static boolean ehChamadaDeFuncao(String formula, int fimDoNome) {
-        int i = fimDoNome;
-        while (i < formula.length() && Character.isWhitespace(formula.charAt(i))) {
-            i++;
+        if (erros.lista.size() > antes) {
+            return false;
         }
-        return i < formula.length() && formula.charAt(i) == '(';
+        String sintaxe = Formulas.erroDeSintaxe(formula);
+        if (sintaxe != null) {
+            erros.add(caminho, "Erro de sintaxe: " + sintaxe);
+            return false;
+        }
+        return true;
     }
 
     private static Set<String> chavesUsaveisEmFormulas(DefinicaoSistema d) {
@@ -224,7 +230,7 @@ public class ValidadorDeSistema {
         }
         if (chave.startsWith(DefinicaoSistema.PREFIXO_MAXIMO)) {
             erros.add(caminho + ".chave", "O prefixo \"" + DefinicaoSistema.PREFIXO_MAXIMO + "\" é reservado para recursos.");
-        } else if (FUNCOES.contains(chave) || LITERAIS.contains(chave)) {
+        } else if (Formulas.FUNCOES.contains(chave) || Formulas.LITERAIS.contains(chave)) {
             erros.add(caminho + ".chave", "\"" + chave + "\" é uma palavra reservada das fórmulas.");
         } else if (!chaves.add(chave)) {
             erros.add(caminho + ".chave", "A chave \"" + chave + "\" já foi usada em outro campo ou derivado.");

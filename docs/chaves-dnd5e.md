@@ -19,7 +19,7 @@ class ServicoDeRolagem {
 }
 ```
 
-Hoje a implementação é `CalculadoraDeFichaFalsa`: qualquer `fichaId` devolve o mesmo guerreiro nível 5. O motor real (#6) a substitui sem mudar quem consome.
+Hoje a implementação é `CalculadoraDeFichaFalsa`: qualquer `fichaId` devolve o mesmo guerreiro nível 5. A calculadora real (#11), que usa o `AvaliadorDeFicha` com a definição do D&D 5e (#7), a substitui sem mudar quem consome.
 
 ## Gerais
 
