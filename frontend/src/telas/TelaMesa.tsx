@@ -15,16 +15,27 @@ import {
 import { useEffect, useState } from 'react'
 
 import { api, ErroApi, rotuloSistema, type MesaDetalhe } from '../api.ts'
+import { type StatusConexao } from '../ws/stomp.ts'
+import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
 
 interface Props {
   mesaId: string
   aoVoltar: () => void
 }
 
+const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
+  conectado: { cor: 'green', texto: 'Ao vivo' },
+  conectando: { cor: 'gray', texto: 'Conectando...' },
+  reconectando: { cor: 'yellow', texto: 'Reconectando...' },
+  desconectado: { cor: 'red', texto: 'Offline' },
+}
+
 export function TelaMesa({ mesaId, aoVoltar }: Props) {
   const [mesa, setMesa] = useState<MesaDetalhe | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
+  const statusConexao = useMesaTempoReal(mesaId)
+  const seloConexao = BADGE_CONEXAO[statusConexao]
 
   useEffect(() => {
     let ativo = true
@@ -84,9 +95,14 @@ export function TelaMesa({ mesaId, aoVoltar }: Props) {
                       Sistema: {rotuloSistema(mesa.sistema)}
                     </Text>
                   </div>
-                  <Badge color={mesa.meuPapel === 'MESTRE' ? 'violet' : 'blue'}>
-                    {mesa.meuPapel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                  </Badge>
+                  <Group gap="xs">
+                    <Badge color={seloConexao.cor} variant="dot">
+                      {seloConexao.texto}
+                    </Badge>
+                    <Badge color={mesa.meuPapel === 'MESTRE' ? 'violet' : 'blue'}>
+                      {mesa.meuPapel === 'MESTRE' ? 'Mestre' : 'Jogador'}
+                    </Badge>
+                  </Group>
                 </Group>
               </Stack>
             </Card>
