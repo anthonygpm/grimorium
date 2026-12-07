@@ -10,6 +10,8 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import io.github.anthonygpm.grimorium.sistema.DefinicaoInvalidaException;
+
 /**
  * Converte exceções em respostas no formato padrão ProblemDetail (RFC 9457),
  * sempre com uma mensagem em português que o front pode mostrar direto.
@@ -20,6 +22,13 @@ public class TratadorDeErros {
     @ExceptionHandler(ConflitoException.class)
     ProblemDetail conflito(ConflitoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(DefinicaoInvalidaException.class)
+    ProblemDetail definicaoInvalida(DefinicaoInvalidaException e) {
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A definição do sistema tem problemas.");
+        problema.setProperty("erros", e.erros());
+        return problema;
     }
 
     @ExceptionHandler(AuthenticationException.class)
