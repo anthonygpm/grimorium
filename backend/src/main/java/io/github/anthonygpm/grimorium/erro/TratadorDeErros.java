@@ -1,0 +1,41 @@
+package io.github.anthonygpm.grimorium.erro;
+
+import java.util.Map;
+import java.util.stream.Collectors;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Converte exceções em respostas no formato padrão ProblemDetail (RFC 9457),
+ * sempre com uma mensagem em português que o front pode mostrar direto.
+ */
+@RestControllerAdvice
+public class TratadorDeErros {
+
+    @ExceptionHandler(ConflitoException.class)
+    ProblemDetail conflito(ConflitoException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    ProblemDetail credenciaisInvalidas(AuthenticationException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, "E-mail ou senha incorretos.");
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ProblemDetail dadosInvalidos(MethodArgumentNotValidException e) {
+        Map<String, String> campos = e.getBindingResult().getFieldErrors().stream()
+                .collect(Collectors.toMap(
+                        erro -> erro.getField(),
+                        erro -> erro.getDefaultMessage() == null ? "inválido" : erro.getDefaultMessage(),
+                        (primeiro, segundo) -> primeiro));
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Dados inválidos.");
+        problema.setProperty("campos", campos);
+        return problema;
+    }
+}

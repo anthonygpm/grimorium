@@ -12,6 +12,18 @@ spring:
   flyway:
     enabled: true
 
+server:
+  # Respeita os cabeçalhos X-Forwarded-* do proxy (Vite em dev, Nginx em produção),
+  # para os redirecionamentos do OAuth apontarem para o endereço certo.
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SEGURO:false}
+
 management:
   endpoints:
     web:

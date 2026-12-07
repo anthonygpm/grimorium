@@ -1,50 +1,34 @@
-import { Badge, Card, Center, Group, Loader, Stack, Text, Title } from '@mantine/core'
+import { Center, Loader } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
-import { buscarStatus, type StatusResponse } from './api.ts'
+import { api, type Usuario } from './api.ts'
+import { TelaEntrada } from './telas/TelaEntrada.tsx'
+import { TelaInicial } from './telas/TelaInicial.tsx'
 
-type Estado =
-  | { tipo: 'carregando' }
-  | { tipo: 'ok'; status: StatusResponse }
-  | { tipo: 'erro'; mensagem: string }
+type Sessao = { tipo: 'verificando' } | { tipo: 'anonimo' } | { tipo: 'logado'; usuario: Usuario }
 
 export default function App() {
-  const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' })
+  const [sessao, setSessao] = useState<Sessao>({ tipo: 'verificando' })
 
+  // Ao abrir o site, descobre se já existe sessão (cookie) válida.
   useEffect(() => {
-    buscarStatus()
-      .then((status) => setEstado({ tipo: 'ok', status }))
-      .catch((erro: Error) => setEstado({ tipo: 'erro', mensagem: erro.message }))
+    api
+      .eu()
+      .then((usuario) => setSessao({ tipo: 'logado', usuario }))
+      .catch(() => setSessao({ tipo: 'anonimo' }))
   }, [])
 
-  return (
-    <Center mih="100vh" p="md">
-      <Card withBorder shadow="sm" padding="xl" w={420}>
-        <Stack gap="md">
-          <Title order={1}>Grimorium</Title>
-          <Text c="dimmed">Fichas, vida e rolagens da sua mesa de RPG.</Text>
+  if (sessao.tipo === 'verificando') {
+    return (
+      <Center mih="100vh">
+        <Loader />
+      </Center>
+    )
+  }
 
-          {estado.tipo === 'carregando' && (
-            <Group gap="xs">
-              <Loader size="sm" />
-              <Text size="sm">Conectando à API…</Text>
-            </Group>
-          )}
+  if (sessao.tipo === 'anonimo') {
+    return <TelaEntrada aoEntrar={(usuario) => setSessao({ tipo: 'logado', usuario })} />
+  }
 
-          {estado.tipo === 'ok' && (
-            <Group gap="xs">
-              <Badge color="green">API no ar</Badge>
-              <Badge color={estado.status.bancoDisponivel ? 'green' : 'red'}>
-                {estado.status.bancoDisponivel ? 'Banco conectado' : 'Banco indisponível'}
-              </Badge>
-            </Group>
-          )}
-
-          {estado.tipo === 'erro' && (
-            <Badge color="red">API fora do ar: {estado.mensagem}</Badge>
-          )}
-        </Stack>
-      </Card>
-    </Center>
-  )
+  return <TelaInicial usuario={sessao.usuario} aoSair={() => setSessao({ tipo: 'anonimo' })} />
 }

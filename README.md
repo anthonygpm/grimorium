@@ -42,6 +42,22 @@ A tela inicial mostra se a API e o banco estão no ar.
 | `http://localhost:8080/api/docs` | Contrato OpenAPI (JSON) |
 | `http://localhost:8080/api/docs/ui` | Swagger UI |
 
+## Login
+
+- **E-mail e senha:** funciona sem configuração.
+- **Discord (opcional):** desligado até haver credenciais.
+  1. Crie uma aplicação em https://discord.com/developers/applications.
+  2. Em *OAuth2*, adicione o redirect `http://localhost:5173/login/oauth2/code/discord`.
+  3. No `.env`, preencha `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET`.
+  4. Rode o back-end com o perfil `discord`:
+     ```bash
+     set -a; source ../.env; set +a
+     mvn spring-boot:run -Dspring-boot.run.profiles=discord
+     ```
+  O botão "Entrar com Discord" aparece sozinho quando o perfil está ativo.
+
+A sessão fica num cookie HttpOnly (`SameSite=Lax`); o front nunca guarda token.
+
 ## Testes
 
 Os testes do back-end sobem a aplicação contra um PostgreSQL real, então rode `docker compose up -d` antes de `mvn verify`. No CI, o GitHub Actions sobe o banco sozinho.
