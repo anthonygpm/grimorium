@@ -1,0 +1,29 @@
+{
+  "formato": 1,
+  "id": "exemplo",
+  "nome": "Sistema de exemplo",
+  "versao": "1.0.0",
+  "descricao": "Recorte mínimo do D&D 5e, usado nos testes e na documentação.",
+  "grupos": [
+    { "chave": "atributos", "rotulo": "Atributos" },
+    { "chave": "pericias", "rotulo": "Perícias" }
+  ],
+  "campos": [
+    { "chave": "nivel", "rotulo": "Nível", "tipo": "inteiro", "padrao": 1, "min": 1, "max": 20 },
+    { "chave": "forca", "rotulo": "Força", "tipo": "inteiro", "padrao": 10, "min": 1, "max": 30, "grupo": "atributos" },
+    { "chave": "constituicao", "rotulo": "Constituição", "tipo": "inteiro", "padrao": 10, "min": 1, "max": 30, "grupo": "atributos" },
+    { "chave": "prof_atletismo", "rotulo": "Proficiente em Atletismo", "tipo": "booleano", "padrao": false, "grupo": "pericias" },
+    { "chave": "pv_por_nivel", "rotulo": "PV por nível (média do dado)", "tipo": "inteiro", "padrao": 6, "min": 1, "max": 12 }
+  ],
+  "derivados": [
+    { "chave": "atletismo", "rotulo": "Atletismo", "formula": "mod_forca + IF(prof_atletismo, bonus_proficiencia, 0)", "grupo": "pericias" },
+    { "chave": "mod_forca", "rotulo": "Modificador de Força", "formula": "floor((forca - 10) / 2)", "grupo": "atributos" },
+    { "chave": "mod_constituicao", "rotulo": "Modificador de Constituição", "formula": "floor((constituicao - 10) / 2)", "grupo": "atributos" },
+    { "chave": "bonus_proficiencia", "rotulo": "Bônus de proficiência", "formula": "2 + floor((nivel - 1) / 4)" },
+    { "chave": "pv_max", "rotulo": "PV máximo", "formula": "max(1, nivel * (pv_por_nivel + mod_constituicao))" }
+  ],
+  "recursos": [
+    { "chave": "pv", "rotulo": "Pontos de vida", "maximo": "pv_max" },
+    { "chave": "dados_de_vida", "rotulo": "Dados de vida", "maximo": "nivel" }
+  ]
+}
