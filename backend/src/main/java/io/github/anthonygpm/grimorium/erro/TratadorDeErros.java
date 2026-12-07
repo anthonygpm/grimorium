@@ -29,6 +29,11 @@ public class TratadorDeErros {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, e.getMessage());
     }
 
+    @ExceptionHandler(AcessoNegadoException.class)
+    ProblemDetail acessoNegado(AcessoNegadoException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
+    }
+
     @ExceptionHandler(DefinicaoInvalidaException.class)
     ProblemDetail definicaoInvalida(DefinicaoInvalidaException e) {
         var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A definição do sistema tem problemas.");
