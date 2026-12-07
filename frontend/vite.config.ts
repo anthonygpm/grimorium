@@ -14,6 +14,10 @@ export default defineConfig({
       '/actuator': backend,
       '/oauth2': backend,
       '/login/oauth2': backend,
+      '/ws': {
+        target: backend,
+        ws: true,
+      },
     },
   },
 })
