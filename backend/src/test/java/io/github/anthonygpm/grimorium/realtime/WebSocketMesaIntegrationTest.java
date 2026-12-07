@@ -10,6 +10,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
-import org.springframework.messaging.converter.StringMessageConverter;
 import org.springframework.messaging.simp.stomp.StompCommand;
 import org.springframework.messaging.simp.stomp.StompFrameHandler;
 import org.springframework.messaging.simp.stomp.StompHeaders;
@@ -98,9 +98,7 @@ class WebSocketMesaIntegrationTest {
     }
 
     private WebSocketStompClient novoClienteStomp() {
-        var cliente = new WebSocketStompClient(new StandardWebSocketClient());
-        cliente.setMessageConverter(new StringMessageConverter());
-        return cliente;
+        return new WebSocketStompClient(new StandardWebSocketClient());
     }
 
     private record SessaoHttp(HttpClient cliente, CookieManager cookies, UUID usuarioId) {
@@ -185,12 +183,12 @@ class WebSocketMesaIntegrationTest {
         return new StompFrameHandler() {
             @Override
             public Type getPayloadType(StompHeaders headers) {
-                return String.class;
+                return byte[].class;
             }
 
             @Override
             public void handleFrame(StompHeaders headers, Object payload) {
-                fila.add((String) payload);
+                fila.add(new String((byte[]) payload, StandardCharsets.UTF_8));
             }
         };
     }
