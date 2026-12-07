@@ -62,4 +62,18 @@ public final class MesaDtos {
             Instant criadoEm,
             List<ParticipanteResponse> participantes) {
     }
+
+    public record ConviteResponse(boolean ativo, String token, Instant criadoEm) {
+
+        static ConviteResponse ativo(Convite convite) {
+            return new ConviteResponse(true, convite.getToken(), convite.getCriadoEm());
+        }
+
+        static ConviteResponse inativo() {
+            return new ConviteResponse(false, null, null);
+        }
+    }
+
+    public record ConvitePublicoResponse(String mesaNome, String sistema) {
+    }
 }

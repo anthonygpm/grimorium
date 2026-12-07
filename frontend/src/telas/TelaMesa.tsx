@@ -10,11 +10,12 @@ import {
   Paper,
   Stack,
   Text,
+  TextInput,
   Title,
 } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
-import { api, ErroApi, rotuloSistema, type MesaDetalhe } from '../api.ts'
+import { api, ErroApi, rotuloSistema, type ConviteInfo, type MesaDetalhe } from '../api.ts'
 
 interface Props {
   mesaId: string
@@ -26,15 +27,45 @@ export function TelaMesa({ mesaId, aoVoltar }: Props) {
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
+  const [convite, setConvite] = useState<ConviteInfo | null>(null)
+  const [carregandoConvite, setCarregandoConvite] = useState(false)
+  const [erroConvite, setErroConvite] = useState<string | null>(null)
+  const [copiado, setCopiado] = useState(false)
+
+  const [removendoId, setRemovendoId] = useState<string | null>(null)
+  const [erroParticipante, setErroParticipante] = useState<string | null>(null)
+
   useEffect(() => {
     let ativo = true
     setCarregando(true)
     setErro(null)
+    setConvite(null)
     api
       .mesa(mesaId)
       .then((dados) => {
-        if (ativo) {
-          setMesa(dados)
+        if (!ativo) {
+          return
+        }
+        setMesa(dados)
+        if (dados.meuPapel === 'MESTRE') {
+          setCarregandoConvite(true)
+          api
+            .conviteDaMesa(mesaId)
+            .then((c) => {
+              if (ativo) {
+                setConvite(c)
+              }
+            })
+            .catch(() => {
+              if (ativo) {
+                setErroConvite('Não foi possível consultar o convite da mesa.')
+              }
+            })
+            .finally(() => {
+              if (ativo) {
+                setCarregandoConvite(false)
+              }
+            })
         }
       })
       .catch((e) => {
@@ -51,6 +82,65 @@ export function TelaMesa({ mesaId, aoVoltar }: Props) {
       ativo = false
     }
   }, [mesaId])
+
+  async function gerarNovoConvite() {
+    setErroConvite(null)
+    setCarregandoConvite(true)
+    setCopiado(false)
+    try {
+      setConvite(await api.gerarConvite(mesaId))
+    } catch (e) {
+      setErroConvite(e instanceof ErroApi ? e.message : 'Não foi possível gerar o link de convite.')
+    } finally {
+      setCarregandoConvite(false)
+    }
+  }
+
+  async function revogarConvite() {
+    setErroConvite(null)
+    setCarregandoConvite(true)
+    setCopiado(false)
+    try {
+      await api.revogarConvite(mesaId)
+      setConvite({ ativo: false, token: null, criadoEm: null })
+    } catch (e) {
+      setErroConvite(e instanceof ErroApi ? e.message : 'Não foi possível revogar o convite.')
+    } finally {
+      setCarregandoConvite(false)
+    }
+  }
+
+  async function copiarLink(link: string) {
+    if (!navigator.clipboard) {
+      return
+    }
+    await navigator.clipboard.writeText(link).catch(() => undefined)
+    setCopiado(true)
+    window.setTimeout(() => setCopiado(false), 2000)
+  }
+
+  async function removerJogador(usuarioId: string) {
+    setErroParticipante(null)
+    setRemovendoId(usuarioId)
+    try {
+      await api.removerParticipante(mesaId, usuarioId)
+      setMesa((atual) =>
+        atual
+          ? {
+              ...atual,
+              participantes: atual.participantes.filter((p) => p.usuarioId !== usuarioId),
+            }
+          : atual,
+      )
+    } catch (e) {
+      setErroParticipante(e instanceof ErroApi ? e.message : 'Não foi possível remover o jogador.')
+    } finally {
+      setRemovendoId(null)
+    }
+  }
+
+  const linkConvite =
+    convite?.ativo && convite.token ? `${window.location.origin}/?convite=${convite.token}` : null
 
   return (
     <Container size="md" py="xl">
@@ -91,16 +181,80 @@ export function TelaMesa({ mesaId, aoVoltar }: Props) {
               </Stack>
             </Card>
 
+            {mesa.meuPapel === 'MESTRE' && (
+              <Card withBorder shadow="sm" padding="lg">
+                <Stack gap="sm">
+                  <Title order={4}>Convite por link</Title>
+                  {erroConvite && (
+                    <Text c="red" size="sm">
+                      {erroConvite}
+                    </Text>
+                  )}
+                  {linkConvite ? (
+                    <>
+                      <Text c="dimmed" size="sm">
+                        Envie este link para os jogadores entrarem na mesa:
+                      </Text>
+                      <TextInput value={linkConvite} readOnly onFocus={(e) => e.currentTarget.select()} />
+                      <Group gap="xs">
+                        <Button onClick={() => copiarLink(linkConvite)}>
+                          {copiado ? 'Copiado!' : 'Copiar link'}
+                        </Button>
+                        <Button variant="light" onClick={gerarNovoConvite} loading={carregandoConvite}>
+                          Gerar novo link
+                        </Button>
+                        <Button
+                          color="red"
+                          variant="light"
+                          onClick={revogarConvite}
+                          loading={carregandoConvite}
+                        >
+                          Revogar
+                        </Button>
+                      </Group>
+                    </>
+                  ) : (
+                    <Group justify="space-between" align="center">
+                      <Text c="dimmed" size="sm">
+                        Nenhum link de convite ativo no momento.
+                      </Text>
+                      <Button onClick={gerarNovoConvite} loading={carregandoConvite}>
+                        Gerar link de convite
+                      </Button>
+                    </Group>
+                  )}
+                </Stack>
+              </Card>
+            )}
+
             <Card withBorder shadow="sm" padding="lg">
               <Stack gap="sm">
                 <Title order={4}>Participantes ({mesa.participantes.length})</Title>
+                {erroParticipante && (
+                  <Text c="red" size="sm">
+                    {erroParticipante}
+                  </Text>
+                )}
                 {mesa.participantes.map((participante) => (
                   <Paper key={participante.usuarioId} withBorder p="sm">
                     <Group justify="space-between">
                       <Text fw={500}>{participante.nomeExibicao}</Text>
-                      <Badge variant="light" color={participante.papel === 'MESTRE' ? 'violet' : 'blue'}>
-                        {participante.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                      </Badge>
+                      <Group gap="xs">
+                        <Badge variant="light" color={participante.papel === 'MESTRE' ? 'violet' : 'blue'}>
+                          {participante.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
+                        </Badge>
+                        {mesa.meuPapel === 'MESTRE' && participante.papel === 'JOGADOR' && (
+                          <Button
+                            size="xs"
+                            color="red"
+                            variant="subtle"
+                            loading={removendoId === participante.usuarioId}
+                            onClick={() => removerJogador(participante.usuarioId)}
+                          >
+                            Remover
+                          </Button>
+                        )}
+                      </Group>
                     </Group>
                   </Paper>
                 ))}
@@ -108,7 +262,7 @@ export function TelaMesa({ mesaId, aoVoltar }: Props) {
             </Card>
 
             <Alert color="violet" variant="light" title="Mesa pronta">
-              Convites por link, fichas e rolagens em tempo real entram nas próximas entregas.
+              Fichas e rolagens em tempo real entram nas próximas entregas.
             </Alert>
           </>
         )}

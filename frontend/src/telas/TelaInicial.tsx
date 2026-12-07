@@ -25,6 +25,9 @@ import { TelaMesa } from './TelaMesa.tsx'
 
 interface Props {
   usuario: Usuario
+  mesaInicialId?: string | null
+  erroConvite?: string | null
+  aoLimparErroConvite?: () => void
   aoSair: () => void
 }
 
@@ -33,21 +36,32 @@ const OPCOES_SISTEMA = [
   { value: 'ordem-paranormal', label: 'Ordem Paranormal' },
 ]
 
-export function TelaInicial({ usuario, aoSair }: Props) {
+export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroConvite, aoSair }: Props) {
   const [mesas, setMesas] = useState<MesaResumo[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
-  const [mesaSelecionadaId, setMesaSelecionadaId] = useState<string | null>(null)
+  const [mesaSelecionadaId, setMesaSelecionadaId] = useState<string | null>(mesaInicialId ?? null)
   const [saindo, setSaindo] = useState(false)
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
 
   useEffect(() => {
+    if (mesaInicialId) {
+      setMesaSelecionadaId(mesaInicialId)
+    }
+  }, [mesaInicialId])
+
+  useEffect(() => {
+    if (mesaSelecionadaId !== null) {
+      return
+    }
     let ativo = true
+    setCarregando(true)
     api
       .mesas()
       .then((dados) => {
         if (ativo) {
           setMesas(dados)
+          setErroLista(null)
         }
       })
       .catch((e) => {
@@ -63,7 +77,7 @@ export function TelaInicial({ usuario, aoSair }: Props) {
     return () => {
       ativo = false
     }
-  }, [])
+  }, [mesaSelecionadaId])
 
   async function sair() {
     setSaindo(true)
@@ -94,6 +108,17 @@ export function TelaInicial({ usuario, aoSair }: Props) {
           <Title order={2}>Minhas mesas</Title>
           <Button onClick={abrirModal}>Nova mesa</Button>
         </Group>
+
+        {erroConvite && (
+          <Alert
+            color="red"
+            title="Não foi possível entrar pelo convite"
+            withCloseButton
+            onClose={aoLimparErroConvite}
+          >
+            {erroConvite}
+          </Alert>
+        )}
 
         {carregando && (
           <Center py="xl">

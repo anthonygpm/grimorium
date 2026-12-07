@@ -3,6 +3,7 @@ package io.github.anthonygpm.grimorium.config;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.ProviderManager;
@@ -33,6 +34,7 @@ public class SecurityConfig {
                                 DiscordUserService discordUserService) throws Exception {
         http
                 .authorizeHttpRequests(regras -> regras
+                        .requestMatchers(HttpMethod.GET, "/api/convites/*").permitAll()
                         .requestMatchers(
                                 "/api/status", "/error",
                                 "/actuator/health",
