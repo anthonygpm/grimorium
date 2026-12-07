@@ -10,7 +10,8 @@ import org.springframework.stereotype.Component;
 /**
  * IMPLEMENTAÇÃO PROVISÓRIA. Devolve sempre o mesmo guerreiro de D&D 5e nível 5,
  * para a trilha B desenvolver rolagens e estado ao vivo antes do motor real existir.
- * Será removida no PR da issue #6 (avaliador de fórmulas).
+ * Será trocada pela calculadora real na issue #11 (ficha), que junta a ficha salva,
+ * a definição do sistema e o {@link AvaliadorDeFicha}.
  *
  * <p>Personagem: FOR 16, DES 14, CON 15, INT 10, SAB 12, CAR 8; proficiente em
  * Atletismo e Percepção e nas salvaguardas de Força e Constituição.

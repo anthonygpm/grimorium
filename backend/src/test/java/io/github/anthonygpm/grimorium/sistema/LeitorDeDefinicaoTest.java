@@ -15,12 +15,12 @@ import tools.jackson.databind.node.ArrayNode;
 import tools.jackson.databind.node.ObjectNode;
 
 /** Leitura + validação de definições, sem subir o Spring. */
-class LeitorDeDefinicaoTest {
+public class LeitorDeDefinicaoTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
     private final LeitorDeDefinicao leitor = new LeitorDeDefinicao(json, new ValidadorDeSistema());
 
-    static String exemploMinimo() {
+    public static String exemploMinimo() {
         try (InputStream entrada = LeitorDeDefinicaoTest.class.getResourceAsStream("/sistemas/exemplo-minimo.json")) {
             return new String(entrada.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
