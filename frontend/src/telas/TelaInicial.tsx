@@ -1,20 +1,68 @@
-import { Badge, Button, Card, Center, Group, Stack, Text, Title } from '@mantine/core'
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  Center,
+  Container,
+  Group,
+  Loader,
+  Modal,
+  Paper,
+  Select,
+  SimpleGrid,
+  Stack,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { useForm } from '@mantine/form'
+import { useDisclosure } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 
-import { api, type Usuario } from '../api.ts'
+import { api, ErroApi, rotuloSistema, type MesaResumo, type Usuario } from '../api.ts'
+import { TelaMesa } from './TelaMesa.tsx'
 
 interface Props {
   usuario: Usuario
   aoSair: () => void
 }
 
-/** Tela provisória do usuário logado. As mesas entram no próximo PR. */
+const OPCOES_SISTEMA = [
+  { value: 'dnd5e', label: 'D&D 5e' },
+  { value: 'ordem-paranormal', label: 'Ordem Paranormal' },
+]
+
 export function TelaInicial({ usuario, aoSair }: Props) {
-  const [bancoOk, setBancoOk] = useState<boolean | null>(null)
+  const [mesas, setMesas] = useState<MesaResumo[]>([])
+  const [carregando, setCarregando] = useState(true)
+  const [erroLista, setErroLista] = useState<string | null>(null)
+  const [mesaSelecionadaId, setMesaSelecionadaId] = useState<string | null>(null)
   const [saindo, setSaindo] = useState(false)
+  const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
 
   useEffect(() => {
-    api.status().then((s) => setBancoOk(s.bancoDisponivel)).catch(() => setBancoOk(false))
+    let ativo = true
+    api
+      .mesas()
+      .then((dados) => {
+        if (ativo) {
+          setMesas(dados)
+        }
+      })
+      .catch((e) => {
+        if (ativo) {
+          setErroLista(e instanceof ErroApi ? e.message : 'Não foi possível carregar suas mesas.')
+        }
+      })
+      .finally(() => {
+        if (ativo) {
+          setCarregando(false)
+        }
+      })
+    return () => {
+      ativo = false
+    }
   }, [])
 
   async function sair() {
@@ -23,21 +71,175 @@ export function TelaInicial({ usuario, aoSair }: Props) {
     aoSair()
   }
 
+  if (mesaSelecionadaId) {
+    return <TelaMesa mesaId={mesaSelecionadaId} aoVoltar={() => setMesaSelecionadaId(null)} />
+  }
+
   return (
-    <Center mih="100vh" p="md">
-      <Card withBorder shadow="sm" padding="xl" w={420}>
-        <Stack gap="md">
-          <Title order={2}>Olá, {usuario.nomeExibicao}!</Title>
-          <Text c="dimmed">Suas mesas vão aparecer aqui.</Text>
-          <Group gap="xs">
-            <Badge color="green">Logado</Badge>
-            {bancoOk !== null && (
-              <Badge color={bancoOk ? 'green' : 'red'}>{bancoOk ? 'Banco conectado' : 'Banco indisponível'}</Badge>
-            )}
+    <Container size="md" py="xl">
+      <Stack gap="xl">
+        <Group justify="space-between" align="center">
+          <div>
+            <Title order={1}>Grimorium</Title>
+            <Text c="dimmed" size="sm">
+              Olá, {usuario.nomeExibicao}
+            </Text>
+          </div>
+          <Button variant="default" onClick={sair} loading={saindo}>
+            Sair
+          </Button>
+        </Group>
+
+        <Group justify="space-between" align="center">
+          <Title order={2}>Minhas mesas</Title>
+          <Button onClick={abrirModal}>Nova mesa</Button>
+        </Group>
+
+        {carregando && (
+          <Center py="xl">
+            <Loader />
+          </Center>
+        )}
+
+        {erroLista && (
+          <Alert color="red" title="Erro ao carregar mesas">
+            {erroLista}
+          </Alert>
+        )}
+
+        {!carregando && !erroLista && mesas.length === 0 && (
+          <Paper withBorder p="xl" ta="center">
+            <Stack gap="sm" align="center">
+              <Text fw={500}>Você ainda não participa de nenhuma mesa.</Text>
+              <Text c="dimmed" size="sm">
+                Crie uma mesa para mestrar ou aguarde um link de convite.
+              </Text>
+              <Button onClick={abrirModal}>Criar primeira mesa</Button>
+            </Stack>
+          </Paper>
+        )}
+
+        {!carregando && !erroLista && mesas.length > 0 && (
+          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+            {mesas.map((mesa) => (
+              <Card key={mesa.id} withBorder shadow="sm" padding="lg">
+                <Stack gap="sm" justify="space-between" h="100%">
+                  <div>
+                    <Group justify="space-between" align="flex-start" wrap="nowrap">
+                      <Title order={4}>{mesa.nome}</Title>
+                      <Badge color={mesa.papel === 'MESTRE' ? 'violet' : 'blue'} variant="light">
+                        {mesa.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
+                      </Badge>
+                    </Group>
+                    <Text c="dimmed" size="sm" mt={4}>
+                      {rotuloSistema(mesa.sistema)}
+                    </Text>
+                  </div>
+                  <Button variant="light" fullWidth onClick={() => setMesaSelecionadaId(mesa.id)}>
+                    Abrir mesa
+                  </Button>
+                </Stack>
+              </Card>
+            ))}
+          </SimpleGrid>
+        )}
+      </Stack>
+
+      <ModalCriarMesa
+        aberta={modalAberta}
+        aoFechar={fecharModal}
+        aoCriar={(nova) => {
+          setMesas((atuais) => [
+            {
+              id: nova.id,
+              nome: nova.nome,
+              sistema: nova.sistema,
+              papel: nova.meuPapel,
+              criadoEm: nova.criadoEm,
+            },
+            ...atuais,
+          ])
+          fecharModal()
+          setMesaSelecionadaId(nova.id)
+        }}
+      />
+    </Container>
+  )
+}
+
+interface ModalProps {
+  aberta: boolean
+  aoFechar: () => void
+  aoCriar: (mesa: Awaited<ReturnType<typeof api.criarMesa>>) => void
+}
+
+function ModalCriarMesa({ aberta, aoFechar, aoCriar }: ModalProps) {
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+
+  const form = useForm({
+    initialValues: { nome: '', sistema: 'dnd5e' },
+    validate: {
+      nome: (valor) => {
+        const tamanho = valor.trim().length
+        return tamanho < 2 || tamanho > 80 ? 'Entre 2 e 80 caracteres' : null
+      },
+      sistema: (valor) => (valor.trim().length < 2 ? 'Escolha um sistema' : null),
+    },
+  })
+
+  const enviar = form.onSubmit(async (valores) => {
+    setErro(null)
+    setEnviando(true)
+    try {
+      const criada = await api.criarMesa({
+        nome: valores.nome.trim(),
+        sistema: valores.sistema,
+      })
+      form.reset()
+      aoCriar(criada)
+    } catch (e) {
+      if (e instanceof ErroApi) {
+        form.setErrors(e.campos)
+        setErro(e.message)
+      } else {
+        setErro('Não foi possível conectar à API.')
+      }
+    } finally {
+      setEnviando(false)
+    }
+  })
+
+  return (
+    <Modal opened={aberta} onClose={aoFechar} title="Criar nova mesa" centered>
+      <form onSubmit={enviar}>
+        <Stack gap="sm">
+          <TextInput
+            label="Nome da mesa"
+            placeholder="Ex.: A Mina Perdida de Phandelver"
+            {...form.getInputProps('nome')}
+          />
+          <Select
+            label="Sistema"
+            data={OPCOES_SISTEMA}
+            allowDeselect={false}
+            {...form.getInputProps('sistema')}
+          />
+          {erro && (
+            <Text c="red" size="sm">
+              {erro}
+            </Text>
+          )}
+          <Group justify="flex-end" mt="xs">
+            <Button variant="default" onClick={aoFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" loading={enviando}>
+              Criar mesa
+            </Button>
           </Group>
-          <Button variant="default" onClick={sair} loading={saindo}>Sair</Button>
         </Stack>
-      </Card>
-    </Center>
+      </form>
+    </Modal>
   )
 }
