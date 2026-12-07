@@ -14,19 +14,48 @@ import {
 import { isEmail, hasLength, useForm } from '@mantine/form'
 import { useEffect, useState } from 'react'
 
-import { api, ErroApi, URL_LOGIN_DISCORD, type Usuario } from '../api.ts'
+import { api, ErroApi, rotuloSistema, URL_LOGIN_DISCORD, type ConvitePublico, type Usuario } from '../api.ts'
 
 interface Props {
   aoEntrar: (usuario: Usuario) => void
+  conviteToken?: string | null
 }
 
-export function TelaEntrada({ aoEntrar }: Props) {
+export function TelaEntrada({ aoEntrar, conviteToken }: Props) {
   const [discordDisponivel, setDiscordDisponivel] = useState(false)
+  const [convite, setConvite] = useState<ConvitePublico | null>(null)
+  const [erroConvite, setErroConvite] = useState<string | null>(null)
   const erroDiscord = new URLSearchParams(window.location.search).get('erroLogin') === 'discord'
 
   useEffect(() => {
     api.provedores().then((p) => setDiscordDisponivel(p.discord)).catch(() => setDiscordDisponivel(false))
   }, [])
+
+  useEffect(() => {
+    if (!conviteToken) {
+      setConvite(null)
+      setErroConvite(null)
+      return
+    }
+    let ativo = true
+    api
+      .verConvitePublico(conviteToken)
+      .then((dados) => {
+        if (ativo) {
+          setConvite(dados)
+          setErroConvite(null)
+        }
+      })
+      .catch((e) => {
+        if (ativo) {
+          setConvite(null)
+          setErroConvite(e instanceof ErroApi ? e.message : 'Este link de convite é inválido ou foi revogado.')
+        }
+      })
+    return () => {
+      ativo = false
+    }
+  }, [conviteToken])
 
   return (
     <Center mih="100vh" p="md">
@@ -36,6 +65,18 @@ export function TelaEntrada({ aoEntrar }: Props) {
             <Title order={1}>Grimorium</Title>
             <Text c="dimmed">Fichas, vida e rolagens da sua mesa de RPG.</Text>
           </div>
+
+          {convite && (
+            <Alert color="violet" title={`Convite para a mesa "${convite.mesaNome}"`}>
+              Entre ou crie sua conta para participar ({rotuloSistema(convite.sistema)}).
+            </Alert>
+          )}
+
+          {erroConvite && (
+            <Alert color="red" title="Convite indisponível">
+              {erroConvite}
+            </Alert>
+          )}
 
           {erroDiscord && (
             <Alert color="red" title="Não foi possível entrar com o Discord">

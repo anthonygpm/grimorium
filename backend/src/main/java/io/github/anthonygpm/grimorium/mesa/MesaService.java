@@ -6,6 +6,8 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import io.github.anthonygpm.grimorium.erro.AcessoNegadoException;
+import io.github.anthonygpm.grimorium.erro.ConflitoException;
 import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.CriarMesaRequest;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaDetalheResponse;
@@ -75,5 +77,28 @@ public class MesaService {
                 minhaParticipacao.getPapel(),
                 mesa.getCriadoEm(),
                 participantes);
+    }
+
+    /** Remove um jogador da mesa; apenas o mestre da mesa pode executar. */
+    @Transactional
+    public void removerParticipante(UUID mesaId, UUID solicitanteId, UUID alvoUsuarioId) {
+        exigirMestre(mesaId, solicitanteId);
+
+        Participacao alvo = participacoes.buscarNaMesa(mesaId, alvoUsuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Participante não encontrado na mesa."));
+
+        if (alvo.getPapel() == Papel.MESTRE) {
+            throw new ConflitoException("O mestre não pode ser removido da mesa.");
+        }
+        participacoes.delete(alvo);
+    }
+
+    Participacao exigirMestre(UUID mesaId, UUID usuarioId) {
+        Participacao participacao = participacoes.buscarNaMesa(mesaId, usuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada."));
+        if (participacao.getPapel() != Papel.MESTRE) {
+            throw new AcessoNegadoException("Apenas o mestre da mesa pode realizar esta ação.");
+        }
+        return participacao;
     }
 }

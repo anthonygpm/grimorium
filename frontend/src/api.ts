@@ -60,6 +60,17 @@ export interface CriarMesaPedido {
   sistema: string
 }
 
+export interface ConviteInfo {
+  ativo: boolean
+  token: string | null
+  criadoEm: string | null
+}
+
+export interface ConvitePublico {
+  mesaNome: string
+  sistema: string
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -111,6 +122,15 @@ export const api = {
   mesa: (id: string) => requisitar<MesaDetalhe>(`/api/mesas/${id}`),
   criarMesa: (pedido: CriarMesaPedido) =>
     requisitar<MesaDetalhe>('/api/mesas', { method: 'POST', body: JSON.stringify(pedido) }),
+  removerParticipante: (mesaId: string, usuarioId: string) =>
+    requisitar<void>(`/api/mesas/${mesaId}/participantes/${usuarioId}`, { method: 'DELETE' }),
+  conviteDaMesa: (mesaId: string) => requisitar<ConviteInfo>(`/api/mesas/${mesaId}/convite`),
+  gerarConvite: (mesaId: string) => requisitar<ConviteInfo>(`/api/mesas/${mesaId}/convite`, { method: 'POST' }),
+  revogarConvite: (mesaId: string) => requisitar<void>(`/api/mesas/${mesaId}/convite`, { method: 'DELETE' }),
+  verConvitePublico: (token: string) =>
+    requisitar<ConvitePublico>(`/api/convites/${encodeURIComponent(token)}`),
+  entrarPorConvite: (token: string) =>
+    requisitar<MesaDetalhe>(`/api/convites/${encodeURIComponent(token)}/entrar`, { method: 'POST' }),
 }
 
 /** Endereço que inicia o login com Discord (redireciona para o Discord). */
