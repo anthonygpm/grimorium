@@ -14,6 +14,10 @@ Sistemas iniciais: D&D 5e e Ordem Paranormal. Novos sistemas podem ser cadastrad
 | `frontend/` | React + TypeScript + Vite + Mantine |
 | `compose.yaml` | PostgreSQL para desenvolvimento local |
 
+## Documentação
+
+- [Chaves calculadas do D&D 5e](docs/chaves-dnd5e.md): contrato `FichaCalculada` entre as trilhas
+
 ## Rodando localmente
 
 Pré-requisitos: Java 21, Maven, Node 22+ e Docker.
