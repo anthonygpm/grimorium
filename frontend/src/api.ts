@@ -29,6 +29,46 @@ export interface LoginPedido {
   senha: string
 }
 
+export type Papel = 'MESTRE' | 'JOGADOR'
+
+export interface MesaResumo {
+  id: string
+  nome: string
+  sistema: string
+  papel: Papel
+  criadoEm: string
+}
+
+export interface Participante {
+  usuarioId: string
+  nomeExibicao: string
+  papel: Papel
+  entrouEm: string
+}
+
+export interface MesaDetalhe {
+  id: string
+  nome: string
+  sistema: string
+  meuPapel: Papel
+  criadoEm: string
+  participantes: Participante[]
+}
+
+export interface CriarMesaPedido {
+  nome: string
+  sistema: string
+}
+
+const SISTEMAS_CONHECIDOS: Record<string, string> = {
+  dnd5e: 'D&D 5e',
+  'ordem-paranormal': 'Ordem Paranormal',
+}
+
+export function rotuloSistema(slug: string): string {
+  return SISTEMAS_CONHECIDOS[slug] ?? slug
+}
+
 /** Erro da API no formato ProblemDetail, com a mensagem pronta para mostrar. */
 export class ErroApi extends Error {
   readonly status: number
@@ -67,6 +107,10 @@ export const api = {
   entrar: (pedido: LoginPedido) =>
     requisitar<Usuario>('/api/auth/login', { method: 'POST', body: JSON.stringify(pedido) }),
   sair: () => requisitar<void>('/api/auth/logout', { method: 'POST' }),
+  mesas: () => requisitar<MesaResumo[]>('/api/mesas'),
+  mesa: (id: string) => requisitar<MesaDetalhe>(`/api/mesas/${id}`),
+  criarMesa: (pedido: CriarMesaPedido) =>
+    requisitar<MesaDetalhe>('/api/mesas', { method: 'POST', body: JSON.stringify(pedido) }),
 }
 
 /** Endereço que inicia o login com Discord (redireciona para o Discord). */

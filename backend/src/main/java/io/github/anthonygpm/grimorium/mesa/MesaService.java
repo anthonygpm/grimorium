@@ -1,0 +1,79 @@
+package io.github.anthonygpm.grimorium.mesa;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
+import io.github.anthonygpm.grimorium.mesa.MesaDtos.CriarMesaRequest;
+import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaDetalheResponse;
+import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaResumoResponse;
+import io.github.anthonygpm.grimorium.mesa.MesaDtos.ParticipanteResponse;
+import io.github.anthonygpm.grimorium.usuario.Usuario;
+import io.github.anthonygpm.grimorium.usuario.UsuarioRepository;
+
+@Service
+public class MesaService {
+
+    private final MesaRepository mesas;
+    private final ParticipacaoRepository participacoes;
+    private final UsuarioRepository usuarios;
+
+    public MesaService(MesaRepository mesas, ParticipacaoRepository participacoes, UsuarioRepository usuarios) {
+        this.mesas = mesas;
+        this.participacoes = participacoes;
+        this.usuarios = usuarios;
+    }
+
+    /**
+     * Cria uma mesa e registra o criador como seu único mestre.
+     */
+    @Transactional
+    public MesaDetalheResponse criar(UUID usuarioId, CriarMesaRequest pedido) {
+        Usuario criador = usuarios.findById(usuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
+
+        Mesa mesa = mesas.save(new Mesa(pedido.nome().trim(), pedido.sistema()));
+        Participacao mestre = participacoes.save(new Participacao(mesa, criador, Papel.MESTRE));
+
+        return new MesaDetalheResponse(
+                mesa.getId(),
+                mesa.getNome(),
+                mesa.getSistemaSlug(),
+                mestre.getPapel(),
+                mesa.getCriadoEm(),
+                List.of(new ParticipanteResponse(
+                        criador.getId(),
+                        criador.getNomeExibicao(),
+                        mestre.getPapel(),
+                        mestre.getEntrouEm())));
+    }
+
+    @Transactional(readOnly = true)
+    public List<MesaResumoResponse> listarDoUsuario(UUID usuarioId) {
+        return participacoes.listarDoUsuario(usuarioId).stream()
+                .map(MesaResumoResponse::de)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public MesaDetalheResponse ver(UUID mesaId, UUID usuarioId) {
+        Participacao minhaParticipacao = participacoes.buscarNaMesa(mesaId, usuarioId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada."));
+
+        Mesa mesa = minhaParticipacao.getMesa();
+        List<ParticipanteResponse> participantes = participacoes.listarParticipantesDaMesa(mesaId).stream()
+                .map(ParticipanteResponse::de)
+                .toList();
+
+        return new MesaDetalheResponse(
+                mesa.getId(),
+                mesa.getNome(),
+                mesa.getSistemaSlug(),
+                minhaParticipacao.getPapel(),
+                mesa.getCriadoEm(),
+                participantes);
+    }
+}
