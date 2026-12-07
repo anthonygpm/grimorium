@@ -1,0 +1,21 @@
+# Banco de dados para desenvolvimento local: docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    container_name: grimorium-postgres
+    environment:
+      POSTGRES_DB: ${DB_NAME:-grimorium}
+      POSTGRES_USER: ${DB_USER:-grimorium}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-grimorium}
+    ports:
+      - "5432:5432"
+    volumes:
+      - grimorium-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-grimorium} -d ${DB_NAME:-grimorium}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  grimorium-dados:

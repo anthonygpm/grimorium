@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: grimorium
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/grimorium}
+    username: ${DB_USER:grimorium}
+    password: ${DB_PASSWORD:grimorium}
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+server:
+  # Respeita os cabeçalhos X-Forwarded-* do proxy (Vite em dev, Nginx em produção),
+  # para os redirecionamentos do OAuth apontarem para o endereço certo.
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      timeout: 7d
+      cookie:
+        http-only: true
+        same-site: lax
+        secure: ${COOKIE_SEGURO:false}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+springdoc:
+  api-docs:
+    path: /api/docs
+  swagger-ui:
+    path: /api/docs/ui

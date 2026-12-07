@@ -1,0 +1,148 @@
+import {
+  Alert,
+  Button,
+  Card,
+  Center,
+  Divider,
+  PasswordInput,
+  Stack,
+  Tabs,
+  Text,
+  TextInput,
+  Title,
+} from '@mantine/core'
+import { isEmail, hasLength, useForm } from '@mantine/form'
+import { useEffect, useState } from 'react'
+
+import { api, ErroApi, URL_LOGIN_DISCORD, type Usuario } from '../api.ts'
+
+interface Props {
+  aoEntrar: (usuario: Usuario) => void
+}
+
+export function TelaEntrada({ aoEntrar }: Props) {
+  const [discordDisponivel, setDiscordDisponivel] = useState(false)
+  const erroDiscord = new URLSearchParams(window.location.search).get('erroLogin') === 'discord'
+
+  useEffect(() => {
+    api.provedores().then((p) => setDiscordDisponivel(p.discord)).catch(() => setDiscordDisponivel(false))
+  }, [])
+
+  return (
+    <Center mih="100vh" p="md">
+      <Card withBorder shadow="sm" padding="xl" w={420}>
+        <Stack gap="md">
+          <div>
+            <Title order={1}>Grimorium</Title>
+            <Text c="dimmed">Fichas, vida e rolagens da sua mesa de RPG.</Text>
+          </div>
+
+          {erroDiscord && (
+            <Alert color="red" title="Não foi possível entrar com o Discord">
+              Tente de novo ou use e-mail e senha.
+            </Alert>
+          )}
+
+          {discordDisponivel && (
+            <>
+              <Button component="a" href={URL_LOGIN_DISCORD} color="indigo" fullWidth>
+                Entrar com Discord
+              </Button>
+              <Divider label="ou com e-mail" labelPosition="center" />
+            </>
+          )}
+
+          <Tabs defaultValue="entrar">
+            <Tabs.List grow>
+              <Tabs.Tab value="entrar">Entrar</Tabs.Tab>
+              <Tabs.Tab value="criar">Criar conta</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="entrar" pt="md">
+              <FormEntrar aoEntrar={aoEntrar} />
+            </Tabs.Panel>
+            <Tabs.Panel value="criar" pt="md">
+              <FormCriarConta aoEntrar={aoEntrar} />
+            </Tabs.Panel>
+          </Tabs>
+        </Stack>
+      </Card>
+    </Center>
+  )
+}
+
+function FormEntrar({ aoEntrar }: Props) {
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const form = useForm({
+    initialValues: { email: '', senha: '' },
+    validate: {
+      email: isEmail('E-mail inválido'),
+      senha: hasLength({ min: 1 }, 'Informe a senha'),
+    },
+  })
+
+  const enviar = form.onSubmit(async (valores) => {
+    setErro(null)
+    setEnviando(true)
+    try {
+      aoEntrar(await api.entrar(valores))
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Não foi possível conectar à API.')
+    } finally {
+      setEnviando(false)
+    }
+  })
+
+  return (
+    <form onSubmit={enviar}>
+      <Stack gap="sm">
+        <TextInput label="E-mail" autoComplete="email" {...form.getInputProps('email')} />
+        <PasswordInput label="Senha" autoComplete="current-password" {...form.getInputProps('senha')} />
+        {erro && <Text c="red" size="sm">{erro}</Text>}
+        <Button type="submit" loading={enviando}>Entrar</Button>
+      </Stack>
+    </form>
+  )
+}
+
+function FormCriarConta({ aoEntrar }: Props) {
+  const [erro, setErro] = useState<string | null>(null)
+  const [enviando, setEnviando] = useState(false)
+  const form = useForm({
+    initialValues: { nomeExibicao: '', email: '', senha: '' },
+    validate: {
+      nomeExibicao: hasLength({ min: 2, max: 40 }, 'Entre 2 e 40 caracteres'),
+      email: isEmail('E-mail inválido'),
+      senha: hasLength({ min: 8, max: 72 }, 'Mínimo de 8 caracteres'),
+    },
+  })
+
+  const enviar = form.onSubmit(async (valores) => {
+    setErro(null)
+    setEnviando(true)
+    try {
+      aoEntrar(await api.cadastrar(valores))
+    } catch (e) {
+      if (e instanceof ErroApi) {
+        form.setErrors(e.campos)
+        setErro(e.message)
+      } else {
+        setErro('Não foi possível conectar à API.')
+      }
+    } finally {
+      setEnviando(false)
+    }
+  })
+
+  return (
+    <form onSubmit={enviar}>
+      <Stack gap="sm">
+        <TextInput label="Nome na mesa" placeholder="Como os outros vão te ver" {...form.getInputProps('nomeExibicao')} />
+        <TextInput label="E-mail" autoComplete="email" {...form.getInputProps('email')} />
+        <PasswordInput label="Senha" autoComplete="new-password" {...form.getInputProps('senha')} />
+        {erro && <Text c="red" size="sm">{erro}</Text>}
+        <Button type="submit" loading={enviando}>Criar conta</Button>
+      </Stack>
+    </form>
+  )
+}

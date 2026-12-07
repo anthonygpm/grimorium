@@ -1,0 +1,73 @@
+// Cliente da API. Os tipos ainda são escritos à mão; a geração a partir do
+// contrato OpenAPI (/api/docs) entra quando houver mais endpoints.
+
+export interface StatusResponse {
+  aplicacao: string
+  bancoDisponivel: boolean
+  horario: string
+}
+
+export interface Usuario {
+  id: string
+  nomeExibicao: string
+  email: string | null
+}
+
+export interface Provedores {
+  senha: boolean
+  discord: boolean
+}
+
+export interface CadastroPedido {
+  nomeExibicao: string
+  email: string
+  senha: string
+}
+
+export interface LoginPedido {
+  email: string
+  senha: string
+}
+
+/** Erro da API no formato ProblemDetail, com a mensagem pronta para mostrar. */
+export class ErroApi extends Error {
+  readonly status: number
+  readonly campos: Record<string, string>
+
+  constructor(status: number, mensagem: string, campos: Record<string, string> = {}) {
+    super(mensagem)
+    this.status = status
+    this.campos = campos
+  }
+}
+
+async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
+  const resposta = await fetch(caminho, {
+    ...opcoes,
+    headers: { 'Content-Type': 'application/json', ...opcoes.headers },
+  })
+
+  if (!resposta.ok) {
+    const corpo = await resposta.json().catch(() => ({}))
+    throw new ErroApi(resposta.status, corpo.detail ?? `Erro ${resposta.status}`, corpo.campos ?? {})
+  }
+
+  if (resposta.status === 204) {
+    return undefined as T
+  }
+  return resposta.json()
+}
+
+export const api = {
+  status: () => requisitar<StatusResponse>('/api/status'),
+  provedores: () => requisitar<Provedores>('/api/auth/provedores'),
+  eu: () => requisitar<Usuario>('/api/auth/eu'),
+  cadastrar: (pedido: CadastroPedido) =>
+    requisitar<Usuario>('/api/auth/cadastro', { method: 'POST', body: JSON.stringify(pedido) }),
+  entrar: (pedido: LoginPedido) =>
+    requisitar<Usuario>('/api/auth/login', { method: 'POST', body: JSON.stringify(pedido) }),
+  sair: () => requisitar<void>('/api/auth/logout', { method: 'POST' }),
+}
+
+/** Endereço que inicia o login com Discord (redireciona para o Discord). */
+export const URL_LOGIN_DISCORD = '/oauth2/authorization/discord'
