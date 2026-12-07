@@ -5,3 +5,43 @@ Plataforma web para mesas de RPG: fichas calculadas automaticamente, vida e recu
 Sistemas iniciais: D&D 5e e Ordem Paranormal. Novos sistemas podem ser cadastrados por qualquer mestre.
 
 > Projeto em desenvolvimento.
+
+## Estrutura
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `backend/` | API em Spring Boot 4 (Java 21, Maven), PostgreSQL, Flyway, OpenAPI |
+| `frontend/` | React + TypeScript + Vite + Mantine |
+| `compose.yaml` | PostgreSQL para desenvolvimento local |
+
+## Rodando localmente
+
+Pré-requisitos: Java 21, Maven, Node 22+ e Docker.
+
+```bash
+# 1. Banco de dados
+cp .env.example .env
+docker compose up -d
+
+# 2. Back-end (http://localhost:8080)
+cd backend
+mvn spring-boot:run
+
+# 3. Front-end (http://localhost:5173), em outro terminal
+cd frontend
+npm install
+npm run dev
+```
+
+A tela inicial mostra se a API e o banco estão no ar.
+
+| Endereço | O que é |
+| --- | --- |
+| `http://localhost:8080/api/status` | Status da API e do banco |
+| `http://localhost:8080/actuator/health` | Health check |
+| `http://localhost:8080/api/docs` | Contrato OpenAPI (JSON) |
+| `http://localhost:8080/api/docs/ui` | Swagger UI |
+
+## Testes
+
+Os testes do back-end sobem a aplicação contra um PostgreSQL real, então rode `docker compose up -d` antes de `mvn verify`. No CI, o GitHub Actions sobe o banco sozinho.
