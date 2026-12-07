@@ -49,6 +49,10 @@ public class AutorizadorDeTopicoInterceptor implements ChannelInterceptor {
             }
         } else if (accessor.getCommand() == StompCommand.SEND) {
             exigirUsuario(accessor, message);
+            String destino = accessor.getDestination();
+            if (destino == null || !destino.startsWith("/app/")) {
+                throw new MessageDeliveryException(message, "Destino não permitido.");
+            }
         }
 
         return message;

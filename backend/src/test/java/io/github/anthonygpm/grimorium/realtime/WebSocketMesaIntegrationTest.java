@@ -283,4 +283,28 @@ class WebSocketMesaIntegrationTest {
         assertThat(registroUsuarios.findSubscriptions(s -> "/topic/outra-coisa".equals(s.getDestination())))
                 .isEmpty();
     }
+
+    @Test
+    void clienteNaoPodePublicarDiretoNoTopicoDaMesa() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        UUID mesaId = criarMesa(mestre, "Mesa Protegida");
+        participacoes.save(new Participacao(
+                mesas.findById(mesaId).orElseThrow(),
+                usuarios.findById(jogador.usuarioId()).orElseThrow(),
+                Papel.JOGADOR));
+
+        String topico = PublicadorDaMesa.topicoDaMesa(mesaId);
+        BlockingQueue<String> mensagensMestre = new LinkedBlockingQueue<>();
+        StompSession sessaoMestre = conectar(mestre, new CompletableFuture<>());
+        sessaoMestre.subscribe(topico, coletor(mensagensMestre));
+        aguardarAssinaturas(topico, 1);
+
+        CompletableFuture<Throwable> erroJogador = new CompletableFuture<>();
+        StompSession sessaoJogador = conectar(jogador, erroJogador);
+        sessaoJogador.send(topico, "{\"tipo\":\"FORJADO\"}".getBytes(StandardCharsets.UTF_8));
+
+        assertThat(erroJogador.get(3, TimeUnit.SECONDS)).isNotNull();
+        assertThat(mensagensMestre.poll(300, TimeUnit.MILLISECONDS)).isNull();
+    }
 }
