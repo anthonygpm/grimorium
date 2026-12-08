@@ -111,7 +111,7 @@ class MesaIntegrationTest {
         cadastrarELogar(bob, "Bob");
 
         JsonNode mesaAlice = criarMesa(alice, "Campanha da Alice", "dnd5e");
-        JsonNode mesaBob = criarMesa(bob, "Campanha do Bob", "ordem-paranormal");
+        JsonNode mesaBob = criarMesa(bob, "Campanha do Bob", "dnd5e");
         String mesaAliceId = mesaAlice.get("id").asString();
         String mesaBobId = mesaBob.get("id").asString();
 
