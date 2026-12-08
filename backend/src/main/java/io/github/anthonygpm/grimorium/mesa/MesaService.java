@@ -9,10 +9,12 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.anthonygpm.grimorium.erro.AcessoNegadoException;
 import io.github.anthonygpm.grimorium.erro.ConflitoException;
 import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
+import io.github.anthonygpm.grimorium.erro.RequisicaoInvalidaException;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.CriarMesaRequest;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaDetalheResponse;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaResumoResponse;
 import io.github.anthonygpm.grimorium.mesa.MesaDtos.ParticipanteResponse;
+import io.github.anthonygpm.grimorium.sistema.SistemaService;
 import io.github.anthonygpm.grimorium.usuario.Usuario;
 import io.github.anthonygpm.grimorium.usuario.UsuarioRepository;
 
@@ -22,11 +24,14 @@ public class MesaService {
     private final MesaRepository mesas;
     private final ParticipacaoRepository participacoes;
     private final UsuarioRepository usuarios;
+    private final SistemaService sistemas;
 
-    public MesaService(MesaRepository mesas, ParticipacaoRepository participacoes, UsuarioRepository usuarios) {
+    public MesaService(MesaRepository mesas, ParticipacaoRepository participacoes, UsuarioRepository usuarios,
+                       SistemaService sistemas) {
         this.mesas = mesas;
         this.participacoes = participacoes;
         this.usuarios = usuarios;
+        this.sistemas = sistemas;
     }
 
     /**
@@ -37,6 +42,9 @@ public class MesaService {
         Usuario criador = usuarios.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
+        if (!sistemas.existe(pedido.sistema())) {
+            throw new RequisicaoInvalidaException("sistema", "Sistema \"" + pedido.sistema() + "\" não encontrado.");
+        }
         Mesa mesa = mesas.save(new Mesa(pedido.nome().trim(), pedido.sistema()));
         Participacao mestre = participacoes.save(new Participacao(mesa, criador, Papel.MESTRE));
 

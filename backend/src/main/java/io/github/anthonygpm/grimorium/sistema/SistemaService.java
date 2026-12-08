@@ -43,6 +43,41 @@ public class SistemaService {
         return sistemas.save(new Sistema(definicao, jsonMapper.writeValueAsString(definicao), autorId));
     }
 
+    /**
+     * Cria ou atualiza um sistema que vem junto com a aplicação (ex.: D&D 5e).
+     * Só sobrescreve sistemas embutidos (sem autor) e só quando a versão mudou;
+     * um sistema importado por um mestre com o mesmo id nunca é tocado.
+     *
+     * @return o que aconteceu, para registro no log
+     */
+    @Transactional
+    public ResultadoSincronizacao sincronizarEmbutido(String json) {
+        DefinicaoSistema definicao = leitor.ler(json);
+        String normalizado = jsonMapper.writeValueAsString(definicao);
+        return sistemas.findBySlug(definicao.id())
+                .map(existente -> {
+                    if (existente.getAutorId() != null) {
+                        return ResultadoSincronizacao.IGNORADO_PERTENCE_A_UM_MESTRE;
+                    }
+                    if (existente.getVersao().equals(definicao.versao())) {
+                        return ResultadoSincronizacao.JA_ATUALIZADO;
+                    }
+                    existente.atualizar(definicao, normalizado);
+                    return ResultadoSincronizacao.ATUALIZADO;
+                })
+                .orElseGet(() -> {
+                    sistemas.save(new Sistema(definicao, normalizado, null));
+                    return ResultadoSincronizacao.CRIADO;
+                });
+    }
+
+    public enum ResultadoSincronizacao { CRIADO, ATUALIZADO, JA_ATUALIZADO, IGNORADO_PERTENCE_A_UM_MESTRE }
+
+    @Transactional(readOnly = true)
+    public boolean existe(String slug) {
+        return sistemas.existsBySlug(slug);
+    }
+
     @Transactional(readOnly = true)
     public Optional<DefinicaoSistema> definicaoDe(String slug) {
         return sistemas.findBySlug(slug)

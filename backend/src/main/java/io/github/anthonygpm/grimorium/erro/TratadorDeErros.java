@@ -34,6 +34,13 @@ public class TratadorDeErros {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, e.getMessage());
     }
 
+    @ExceptionHandler(RequisicaoInvalidaException.class)
+    ProblemDetail requisicaoInvalida(RequisicaoInvalidaException e) {
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problema.setProperty("campos", e.campos());
+        return problema;
+    }
+
     @ExceptionHandler(DefinicaoInvalidaException.class)
     ProblemDetail definicaoInvalida(DefinicaoInvalidaException e) {
         var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A definição do sistema tem problemas.");

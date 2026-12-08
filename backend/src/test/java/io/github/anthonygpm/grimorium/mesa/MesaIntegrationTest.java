@@ -111,7 +111,7 @@ class MesaIntegrationTest {
         cadastrarELogar(bob, "Bob");
 
         JsonNode mesaAlice = criarMesa(alice, "Campanha da Alice", "dnd5e");
-        JsonNode mesaBob = criarMesa(bob, "Campanha do Bob", "ordem-paranormal");
+        JsonNode mesaBob = criarMesa(bob, "Campanha do Bob", "dnd5e");
         String mesaAliceId = mesaAlice.get("id").asString();
         String mesaBobId = mesaBob.get("id").asString();
 
@@ -161,6 +161,18 @@ class MesaIntegrationTest {
 
         assertThat(resposta.statusCode()).isEqualTo(400);
         assertThat(resposta.body()).contains("nome", "sistema");
+    }
+
+    @Test
+    void sistemaInexistenteDa400NoCampoSistema() throws Exception {
+        var navegador = novoNavegador();
+        cadastrarELogar(navegador, "Mestre");
+
+        var resposta = post(navegador, "/api/mesas", """
+                {"nome": "Mesa Nova", "sistema": "sistema-que-nao-existe"}""");
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(resposta.body()).contains("\"sistema\"", "não encontrado");
     }
 
     @Test
