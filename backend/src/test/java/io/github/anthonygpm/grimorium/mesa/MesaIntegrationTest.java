@@ -164,6 +164,18 @@ class MesaIntegrationTest {
     }
 
     @Test
+    void sistemaInexistenteDa400NoCampoSistema() throws Exception {
+        var navegador = novoNavegador();
+        cadastrarELogar(navegador, "Mestre");
+
+        var resposta = post(navegador, "/api/mesas", """
+                {"nome": "Mesa Nova", "sistema": "sistema-que-nao-existe"}""");
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+        assertThat(resposta.body()).contains("\"sistema\"", "não encontrado");
+    }
+
+    @Test
     void bancoImpedeDoisMestresNaMesmaMesa() throws Exception {
         var mestre = novoNavegador();
         var outroUsuario = novoNavegador();
