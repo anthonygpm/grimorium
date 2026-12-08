@@ -13,15 +13,16 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
 import { api, ErroApi, rotuloSistema, type ConviteInfo, type MesaDetalhe } from '../api.ts'
-import { type StatusConexao } from '../ws/stomp.ts'
+import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
 
 interface Props {
   mesaId: string
   aoVoltar: () => void
+  aoSerRemovido?: (mensagem: string) => void
 }
 
 const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
@@ -31,11 +32,27 @@ const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
   desconectado: { cor: 'red', texto: 'Offline' },
 }
 
-export function TelaMesa({ mesaId, aoVoltar }: Props) {
+export function TelaMesa({ mesaId, aoVoltar, aoSerRemovido }: Props) {
   const [mesa, setMesa] = useState<MesaDetalhe | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
-  const statusConexao = useMesaTempoReal(mesaId)
+
+  const aoReceberEvento = useCallback(
+    (evento: EventoDaMesa) => {
+      if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
+        const dados = evento.dados as { motivo?: string } | null
+        const mensagem = dados?.motivo ?? 'Você foi removido desta mesa pelo mestre.'
+        if (aoSerRemovido) {
+          aoSerRemovido(mensagem)
+        } else {
+          aoVoltar()
+        }
+      }
+    },
+    [aoSerRemovido, aoVoltar],
+  )
+
+  const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)
   const seloConexao = BADGE_CONEXAO[statusConexao]
 
   const [convite, setConvite] = useState<ConviteInfo | null>(null)

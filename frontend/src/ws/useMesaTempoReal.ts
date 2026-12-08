@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { ClienteStomp, type EventoDaMesa, type StatusConexao } from './stomp.ts'
 
 /**
- * Conecta no tópico em tempo real de uma mesa e mantém a assinatura ativa
- * mesmo após quedas momentâneas de rede.
+ * Conecta no tópico público e na fila pessoal de uma mesa, mantendo as assinaturas
+ * ativas mesmo após quedas momentâneas de rede.
  */
 export function useMesaTempoReal(
   mesaId: string,
@@ -20,13 +20,16 @@ export function useMesaTempoReal(
   useEffect(() => {
     const cliente = new ClienteStomp()
     const pararStatus = cliente.aoMudarStatus(setStatus)
-    const cancelarAssinatura = cliente.assinar(`/topic/mesas/${mesaId}`, (evento) => {
+    const encaminhar = (evento: EventoDaMesa) => {
       callbackRef.current?.(evento)
-    })
+    }
+    const cancelarTopico = cliente.assinar(`/topic/mesas/${mesaId}`, encaminhar)
+    const cancelarFilaPessoal = cliente.assinar(`/user/queue/mesas/${mesaId}`, encaminhar)
     cliente.conectar()
 
     return () => {
-      cancelarAssinatura()
+      cancelarTopico()
+      cancelarFilaPessoal()
       pararStatus()
       cliente.desconectar()
     }
