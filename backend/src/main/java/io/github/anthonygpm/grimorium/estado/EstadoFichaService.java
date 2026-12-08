@@ -176,13 +176,14 @@ public class EstadoFichaService {
                 })
                 .toList();
 
+        int pvMax = pvMaximo(calculada);
         return new EstadoFichaResponse(
                 estado.getFichaId(),
                 estado.getMesaId(),
                 estado.getDonoId(),
                 estado.getNomePersonagem(),
-                estado.getPvAtual(),
-                pvMaximo(calculada),
+                Math.min(estado.getPvAtual(), pvMax),
+                pvMax,
                 estado.getPvTemporario(),
                 recursos,
                 estado.getAtualizadoEm());

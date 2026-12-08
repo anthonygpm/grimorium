@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -20,10 +21,10 @@ public final class EstadoFichaDtos {
             UUID donoId) {
     }
 
-    public record AlteracaoValorRequest(@Min(1) int valor) {
+    public record AlteracaoValorRequest(@Min(1) @Max(10_000) int valor) {
     }
 
-    public record PvTemporarioRequest(@Min(0) int valor) {
+    public record PvTemporarioRequest(@Min(0) @Max(10_000) int valor) {
     }
 
     public record RecursoGastoRequest(@Min(0) int gasto) {

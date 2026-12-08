@@ -68,7 +68,7 @@ public class EstadoFicha {
     }
 
     public void aplicarCura(int cura, int pvMax) {
-        this.pvAtual = Math.min(pvMax, this.pvAtual + cura);
+        this.pvAtual = (int) Math.min(pvMax, (long) this.pvAtual + cura);
         this.atualizadoEm = Instant.now();
     }
 

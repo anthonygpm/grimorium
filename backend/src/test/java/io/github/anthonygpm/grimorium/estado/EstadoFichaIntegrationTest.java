@@ -14,6 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -327,5 +331,51 @@ class EstadoFichaIntegrationTest {
 
         JsonNode evRecursoJogador = jsonMapper.readTree(eventosJogador.poll(3, TimeUnit.SECONDS));
         assertThat(evRecursoJogador.get("dados").get("recursos").get(0).get("disponivel").asInt()).isEqualTo(4);
+    }
+
+    @Test
+    void danoSimultaneoNaoPerdeAtualizacao() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        UUID mesaId = criarMesa(mestre, "Concorrência");
+        adicionarJogador(mesaId, jogador.usuarioId());
+
+        String fichaId = criarEstado(jogador, mesaId, "Bárbaro", null).get("fichaId").asString();
+        String caminhoDano = "/api/mesas/" + mesaId + "/estados/" + fichaId + "/dano";
+
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            for (int rodada = 0; rodada < 5; rodada++) {
+                var barreira = new CyclicBarrier(2);
+                Future<Integer> r1 = pool.submit(() -> {
+                    barreira.await(5, TimeUnit.SECONDS);
+                    return post(mestre, caminhoDano, "{\"valor\": 3}").statusCode();
+                });
+                Future<Integer> r2 = pool.submit(() -> {
+                    barreira.await(5, TimeUnit.SECONDS);
+                    return post(jogador, caminhoDano, "{\"valor\": 3}").statusCode();
+                });
+                assertThat(r1.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+                assertThat(r2.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+
+        JsonNode estadoFinal = jsonMapper.readTree(get(mestre, "/api/mesas/" + mesaId + "/estados").body()).get(0);
+        // Começou com 44 PV; 5 rodadas × 2 threads × 3 de dano = 30 de dano total.
+        assertThat(estadoFinal.get("pvAtual").asInt()).isEqualTo(14);
+    }
+
+    @Test
+    void valorAcimaDoLimiteDa400SemEstourarInteiro() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        UUID mesaId = criarMesa(mestre, "Limites");
+        String fichaId = criarEstado(mestre, mesaId, "Paladino", null).get("fichaId").asString();
+        String base = "/api/mesas/" + mesaId + "/estados/" + fichaId;
+
+        assertThat(post(mestre, base + "/cura", "{\"valor\": 2147483647}").statusCode()).isEqualTo(400);
+        assertThat(post(mestre, base + "/dano", "{\"valor\": 10001}").statusCode()).isEqualTo(400);
+        assertThat(put(mestre, base + "/pv-temporario", "{\"valor\": 10001}").statusCode()).isEqualTo(400);
     }
 }
