@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Na inicialização, carrega no banco os sistemas que vêm com a aplicação
- * ({@code src/main/resources/sistemas/*.json}). Uma definição inválida derruba a
+ * ({@code src/main/resources/sistemas-embutidos/*.json}). Uma definição inválida derruba a
  * inicialização de propósito: é um erro de quem desenvolve, não de quem joga.
  *
  * <p>Só entram aqui sistemas de licença aberta (ex.: D&D 5e pelo SRD). Ordem Paranormal
@@ -24,7 +24,9 @@ import org.springframework.stereotype.Component;
 public class SistemasEmbutidos implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(SistemasEmbutidos.class);
-    static final String LOCAL = "classpath:sistemas/*.json";
+    // classpath*: procura em todos os diretórios e JARs; a pasta tem nome próprio para não
+    // se misturar com src/test/resources/sistemas (exemplos usados nos testes).
+    static final String LOCAL = "classpath*:sistemas-embutidos/*.json";
 
     private final SistemaService sistemaService;
 

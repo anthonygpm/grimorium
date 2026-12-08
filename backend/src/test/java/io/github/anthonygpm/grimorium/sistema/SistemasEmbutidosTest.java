@@ -29,7 +29,7 @@ class SistemasEmbutidosTest {
     private UsuarioRepository usuarios;
 
     private static String dnd5e() {
-        try (InputStream entrada = SistemasEmbutidosTest.class.getResourceAsStream("/sistemas/dnd5e.json")) {
+        try (InputStream entrada = SistemasEmbutidosTest.class.getResourceAsStream("/sistemas-embutidos/dnd5e.json")) {
             return new String(entrada.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new IllegalStateException(e);

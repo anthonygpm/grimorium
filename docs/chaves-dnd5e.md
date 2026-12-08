@@ -23,7 +23,7 @@ Hoje a implementação é `CalculadoraDeFichaFalsa`: qualquer `fichaId` devolve 
 
 ## Definição do sistema
 
-A definição real está em [`backend/src/main/resources/sistemas/dnd5e.json`](../backend/src/main/resources/sistemas/dnd5e.json) e é carregada no banco automaticamente quando o servidor sobe. O teste `Dnd5eTest` garante que ela cumpre este contrato e dá os mesmos números da calculadora falsa.
+A definição real está em [`backend/src/main/resources/sistemas-embutidos/dnd5e.json`](../backend/src/main/resources/sistemas-embutidos/dnd5e.json) e é carregada no banco automaticamente quando o servidor sobe. O teste `Dnd5eTest` garante que ela cumpre este contrato e dá os mesmos números da calculadora falsa.
 
 ### Valores base (o que o jogador preenche)
 

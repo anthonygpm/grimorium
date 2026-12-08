@@ -38,7 +38,7 @@ class Dnd5eTest {
     private final AvaliadorDeFicha avaliador = new AvaliadorDeFicha();
 
     static DefinicaoSistema carregar() {
-        try (InputStream entrada = Dnd5eTest.class.getResourceAsStream("/sistemas/dnd5e.json")) {
+        try (InputStream entrada = Dnd5eTest.class.getResourceAsStream("/sistemas-embutidos/dnd5e.json")) {
             String json = new String(entrada.readAllBytes(), StandardCharsets.UTF_8);
             return new LeitorDeDefinicao(JsonMapper.builder().build(), new ValidadorDeSistema()).ler(json);
         } catch (IOException e) {
