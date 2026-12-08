@@ -1,0 +1,690 @@
+{
+  "formato": 1,
+  "id": "dnd5e",
+  "nome": "D&D 5e",
+  "versao": "1.0.0",
+  "descricao": "Regras básicas de personagem do D&D 5ª edição. Contém material do System Reference Document 5.1 (SRD 5.1) da Wizards of the Coast LLC, disponível em https://dnd.wizards.com/resources/systems-reference-document, licenciado sob a Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/legalcode).",
+  "grupos": [
+    {
+      "chave": "geral",
+      "rotulo": "Geral"
+    },
+    {
+      "chave": "atributos",
+      "rotulo": "Atributos"
+    },
+    {
+      "chave": "salvaguardas",
+      "rotulo": "Salvaguardas"
+    },
+    {
+      "chave": "pericias",
+      "rotulo": "Perícias"
+    },
+    {
+      "chave": "combate",
+      "rotulo": "Combate"
+    }
+  ],
+  "campos": [
+    {
+      "chave": "nivel",
+      "rotulo": "Nível",
+      "tipo": "inteiro",
+      "padrao": 1,
+      "min": 1,
+      "max": 20,
+      "grupo": "geral"
+    },
+    {
+      "chave": "dado_de_vida",
+      "rotulo": "Dado de vida (faces)",
+      "tipo": "inteiro",
+      "padrao": 8,
+      "min": 6,
+      "max": 12,
+      "grupo": "combate"
+    },
+    {
+      "chave": "pv_bonus",
+      "rotulo": "PV adicionais (talentos, rolagens acima da média)",
+      "tipo": "inteiro",
+      "padrao": 0,
+      "min": -100,
+      "max": 300,
+      "grupo": "combate"
+    },
+    {
+      "chave": "ca_armadura",
+      "rotulo": "CA da armadura (10 sem armadura)",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 10,
+      "max": 30,
+      "grupo": "combate"
+    },
+    {
+      "chave": "limite_destreza_ca",
+      "rotulo": "Limite de Destreza na CA (10 = sem limite; 2 = média; 0 = pesada)",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 0,
+      "max": 10,
+      "grupo": "combate"
+    },
+    {
+      "chave": "bonus_escudo",
+      "rotulo": "Bônus de escudo",
+      "tipo": "inteiro",
+      "padrao": 0,
+      "min": 0,
+      "max": 5,
+      "grupo": "combate"
+    },
+    {
+      "chave": "bonus_ca_outros",
+      "rotulo": "Outros bônus de CA",
+      "tipo": "inteiro",
+      "padrao": 0,
+      "min": -10,
+      "max": 10,
+      "grupo": "combate"
+    },
+    {
+      "chave": "bonus_iniciativa",
+      "rotulo": "Bônus de iniciativa extra",
+      "tipo": "inteiro",
+      "padrao": 0,
+      "min": -10,
+      "max": 10,
+      "grupo": "combate"
+    },
+    {
+      "chave": "deslocamento",
+      "rotulo": "Deslocamento (metros)",
+      "tipo": "inteiro",
+      "padrao": 9,
+      "min": 0,
+      "max": 60,
+      "grupo": "combate"
+    },
+    {
+      "chave": "forca",
+      "rotulo": "Força",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "destreza",
+      "rotulo": "Destreza",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "constituicao",
+      "rotulo": "Constituição",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "inteligencia",
+      "rotulo": "Inteligência",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "sabedoria",
+      "rotulo": "Sabedoria",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "carisma",
+      "rotulo": "Carisma",
+      "tipo": "inteiro",
+      "padrao": 10,
+      "min": 1,
+      "max": 30,
+      "grupo": "atributos"
+    },
+    {
+      "chave": "prof_salvaguarda_forca",
+      "rotulo": "Proficiente em salvaguarda de Força",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_salvaguarda_destreza",
+      "rotulo": "Proficiente em salvaguarda de Destreza",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_salvaguarda_constituicao",
+      "rotulo": "Proficiente em salvaguarda de Constituição",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_salvaguarda_inteligencia",
+      "rotulo": "Proficiente em salvaguarda de Inteligência",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_salvaguarda_sabedoria",
+      "rotulo": "Proficiente em salvaguarda de Sabedoria",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_salvaguarda_carisma",
+      "rotulo": "Proficiente em salvaguarda de Carisma",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "prof_acrobacia",
+      "rotulo": "Proficiente em Acrobacia",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_acrobacia",
+      "rotulo": "Especialista em Acrobacia (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_arcanismo",
+      "rotulo": "Proficiente em Arcanismo",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_arcanismo",
+      "rotulo": "Especialista em Arcanismo (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_atletismo",
+      "rotulo": "Proficiente em Atletismo",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_atletismo",
+      "rotulo": "Especialista em Atletismo (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_atuacao",
+      "rotulo": "Proficiente em Atuação",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_atuacao",
+      "rotulo": "Especialista em Atuação (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_enganacao",
+      "rotulo": "Proficiente em Enganação",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_enganacao",
+      "rotulo": "Especialista em Enganação (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_furtividade",
+      "rotulo": "Proficiente em Furtividade",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_furtividade",
+      "rotulo": "Especialista em Furtividade (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_historia",
+      "rotulo": "Proficiente em História",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_historia",
+      "rotulo": "Especialista em História (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_intimidacao",
+      "rotulo": "Proficiente em Intimidação",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_intimidacao",
+      "rotulo": "Especialista em Intimidação (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_intuicao",
+      "rotulo": "Proficiente em Intuição",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_intuicao",
+      "rotulo": "Especialista em Intuição (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_investigacao",
+      "rotulo": "Proficiente em Investigação",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_investigacao",
+      "rotulo": "Especialista em Investigação (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_lidar_com_animais",
+      "rotulo": "Proficiente em Lidar com Animais",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_lidar_com_animais",
+      "rotulo": "Especialista em Lidar com Animais (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_medicina",
+      "rotulo": "Proficiente em Medicina",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_medicina",
+      "rotulo": "Especialista em Medicina (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_natureza",
+      "rotulo": "Proficiente em Natureza",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_natureza",
+      "rotulo": "Especialista em Natureza (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_percepcao",
+      "rotulo": "Proficiente em Percepção",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_percepcao",
+      "rotulo": "Especialista em Percepção (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_persuasao",
+      "rotulo": "Proficiente em Persuasão",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_persuasao",
+      "rotulo": "Especialista em Persuasão (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_prestidigitacao",
+      "rotulo": "Proficiente em Prestidigitação",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_prestidigitacao",
+      "rotulo": "Especialista em Prestidigitação (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_religiao",
+      "rotulo": "Proficiente em Religião",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_religiao",
+      "rotulo": "Especialista em Religião (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prof_sobrevivencia",
+      "rotulo": "Proficiente em Sobrevivência",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    },
+    {
+      "chave": "especialista_sobrevivencia",
+      "rotulo": "Especialista em Sobrevivência (dobra a proficiência)",
+      "tipo": "booleano",
+      "padrao": false,
+      "grupo": "pericias"
+    }
+  ],
+  "derivados": [
+    {
+      "chave": "bonus_proficiencia",
+      "rotulo": "Bônus de proficiência",
+      "formula": "2 + floor((nivel - 1) / 4)",
+      "grupo": "geral"
+    },
+    {
+      "chave": "mod_forca",
+      "rotulo": "Modificador de Força",
+      "formula": "floor((forca - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "mod_destreza",
+      "rotulo": "Modificador de Destreza",
+      "formula": "floor((destreza - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "mod_constituicao",
+      "rotulo": "Modificador de Constituição",
+      "formula": "floor((constituicao - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "mod_inteligencia",
+      "rotulo": "Modificador de Inteligência",
+      "formula": "floor((inteligencia - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "mod_sabedoria",
+      "rotulo": "Modificador de Sabedoria",
+      "formula": "floor((sabedoria - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "mod_carisma",
+      "rotulo": "Modificador de Carisma",
+      "formula": "floor((carisma - 10) / 2)",
+      "grupo": "atributos"
+    },
+    {
+      "chave": "salvaguarda_forca",
+      "rotulo": "Salvaguarda de Força",
+      "formula": "mod_forca + IF(prof_salvaguarda_forca, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "salvaguarda_destreza",
+      "rotulo": "Salvaguarda de Destreza",
+      "formula": "mod_destreza + IF(prof_salvaguarda_destreza, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "salvaguarda_constituicao",
+      "rotulo": "Salvaguarda de Constituição",
+      "formula": "mod_constituicao + IF(prof_salvaguarda_constituicao, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "salvaguarda_inteligencia",
+      "rotulo": "Salvaguarda de Inteligência",
+      "formula": "mod_inteligencia + IF(prof_salvaguarda_inteligencia, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "salvaguarda_sabedoria",
+      "rotulo": "Salvaguarda de Sabedoria",
+      "formula": "mod_sabedoria + IF(prof_salvaguarda_sabedoria, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "salvaguarda_carisma",
+      "rotulo": "Salvaguarda de Carisma",
+      "formula": "mod_carisma + IF(prof_salvaguarda_carisma, bonus_proficiencia, 0)",
+      "grupo": "salvaguardas"
+    },
+    {
+      "chave": "acrobacia",
+      "rotulo": "Acrobacia",
+      "formula": "mod_destreza + IF(especialista_acrobacia, 2 * bonus_proficiencia, IF(prof_acrobacia, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "arcanismo",
+      "rotulo": "Arcanismo",
+      "formula": "mod_inteligencia + IF(especialista_arcanismo, 2 * bonus_proficiencia, IF(prof_arcanismo, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "atletismo",
+      "rotulo": "Atletismo",
+      "formula": "mod_forca + IF(especialista_atletismo, 2 * bonus_proficiencia, IF(prof_atletismo, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "atuacao",
+      "rotulo": "Atuação",
+      "formula": "mod_carisma + IF(especialista_atuacao, 2 * bonus_proficiencia, IF(prof_atuacao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "enganacao",
+      "rotulo": "Enganação",
+      "formula": "mod_carisma + IF(especialista_enganacao, 2 * bonus_proficiencia, IF(prof_enganacao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "furtividade",
+      "rotulo": "Furtividade",
+      "formula": "mod_destreza + IF(especialista_furtividade, 2 * bonus_proficiencia, IF(prof_furtividade, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "historia",
+      "rotulo": "História",
+      "formula": "mod_inteligencia + IF(especialista_historia, 2 * bonus_proficiencia, IF(prof_historia, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "intimidacao",
+      "rotulo": "Intimidação",
+      "formula": "mod_carisma + IF(especialista_intimidacao, 2 * bonus_proficiencia, IF(prof_intimidacao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "intuicao",
+      "rotulo": "Intuição",
+      "formula": "mod_sabedoria + IF(especialista_intuicao, 2 * bonus_proficiencia, IF(prof_intuicao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "investigacao",
+      "rotulo": "Investigação",
+      "formula": "mod_inteligencia + IF(especialista_investigacao, 2 * bonus_proficiencia, IF(prof_investigacao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "lidar_com_animais",
+      "rotulo": "Lidar com Animais",
+      "formula": "mod_sabedoria + IF(especialista_lidar_com_animais, 2 * bonus_proficiencia, IF(prof_lidar_com_animais, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "medicina",
+      "rotulo": "Medicina",
+      "formula": "mod_sabedoria + IF(especialista_medicina, 2 * bonus_proficiencia, IF(prof_medicina, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "natureza",
+      "rotulo": "Natureza",
+      "formula": "mod_inteligencia + IF(especialista_natureza, 2 * bonus_proficiencia, IF(prof_natureza, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "percepcao",
+      "rotulo": "Percepção",
+      "formula": "mod_sabedoria + IF(especialista_percepcao, 2 * bonus_proficiencia, IF(prof_percepcao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "persuasao",
+      "rotulo": "Persuasão",
+      "formula": "mod_carisma + IF(especialista_persuasao, 2 * bonus_proficiencia, IF(prof_persuasao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "prestidigitacao",
+      "rotulo": "Prestidigitação",
+      "formula": "mod_destreza + IF(especialista_prestidigitacao, 2 * bonus_proficiencia, IF(prof_prestidigitacao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "religiao",
+      "rotulo": "Religião",
+      "formula": "mod_inteligencia + IF(especialista_religiao, 2 * bonus_proficiencia, IF(prof_religiao, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "sobrevivencia",
+      "rotulo": "Sobrevivência",
+      "formula": "mod_sabedoria + IF(especialista_sobrevivencia, 2 * bonus_proficiencia, IF(prof_sobrevivencia, bonus_proficiencia, 0))",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "percepcao_passiva",
+      "rotulo": "Percepção passiva",
+      "formula": "10 + percepcao",
+      "grupo": "pericias"
+    },
+    {
+      "chave": "iniciativa",
+      "rotulo": "Iniciativa",
+      "formula": "mod_destreza + bonus_iniciativa",
+      "grupo": "combate"
+    },
+    {
+      "chave": "ca",
+      "rotulo": "Classe de armadura",
+      "formula": "ca_armadura + min(mod_destreza, limite_destreza_ca) + bonus_escudo + bonus_ca_outros",
+      "grupo": "combate"
+    },
+    {
+      "chave": "pv_max",
+      "rotulo": "PV máximo",
+      "formula": "max(1, dado_de_vida + mod_constituicao + (nivel - 1) * (floor(dado_de_vida / 2) + 1 + mod_constituicao) + pv_bonus)",
+      "grupo": "combate"
+    },
+    {
+      "chave": "dados_de_vida_max",
+      "rotulo": "Dados de vida",
+      "formula": "nivel",
+      "grupo": "combate"
+    }
+  ],
+  "recursos": [
+    {
+      "chave": "pv",
+      "rotulo": "Pontos de vida",
+      "maximo": "pv_max"
+    },
+    {
+      "chave": "dados_de_vida",
+      "rotulo": "Dados de vida",
+      "maximo": "dados_de_vida_max"
+    }
+  ]
+}

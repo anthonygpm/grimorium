@@ -145,7 +145,7 @@ class ConviteIntegrationTest {
         var jogador = novoNavegador();
         cadastrarELogar(mestre, "Mestre");
         cadastrarELogar(jogador, "Mago");
-        String mesaId = criarMesa(mestre, "Ordem", "ordem-paranormal");
+        String mesaId = criarMesa(mestre, "Ordem", "dnd5e");
         String token = gerarConvite(mestre, mesaId);
 
         assertThat(delete(mestre, "/api/mesas/" + mesaId + "/convite").statusCode()).isEqualTo(204);

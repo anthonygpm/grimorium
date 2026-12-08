@@ -66,3 +66,7 @@ A sessão fica num cookie HttpOnly (`SameSite=Lax`); o front nunca guarda token.
 ## Testes
 
 Os testes do back-end sobem a aplicação contra um PostgreSQL real, então rode `docker compose up -d` antes de `mvn verify`. No CI, o GitHub Actions sobe o banco sozinho.
+
+## Créditos
+
+O sistema D&D 5e embutido contém material do System Reference Document 5.1 (SRD 5.1) da Wizards of the Coast LLC, disponível em https://dnd.wizards.com/resources/systems-reference-document e licenciado sob a [Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/legalcode).
