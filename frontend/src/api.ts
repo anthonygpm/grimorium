@@ -71,6 +71,30 @@ export interface ConvitePublico {
   sistema: string
 }
 
+export interface RecursoEstado {
+  chave: string
+  gasto: number
+  disponivel: number
+  maximo: number
+}
+
+export interface EstadoFicha {
+  fichaId: string
+  mesaId: string
+  donoId: string | null
+  nomePersonagem: string
+  pvAtual: number
+  pvMaximo: number
+  pvTemporario: number
+  recursos: RecursoEstado[]
+  atualizadoEm: string
+}
+
+export interface CriarEstadoFichaPedido {
+  nomePersonagem: string
+  donoId?: string | null
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -131,6 +155,32 @@ export const api = {
     requisitar<ConvitePublico>(`/api/convites/${encodeURIComponent(token)}`),
   entrarPorConvite: (token: string) =>
     requisitar<MesaDetalhe>(`/api/convites/${encodeURIComponent(token)}/entrar`, { method: 'POST' }),
+  estadosDaMesa: (mesaId: string) => requisitar<EstadoFicha[]>(`/api/mesas/${mesaId}/estados`),
+  criarEstadoFicha: (mesaId: string, pedido: CriarEstadoFichaPedido) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  aplicarDano: (mesaId: string, fichaId: string, valor: number) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/dano`, {
+      method: 'POST',
+      body: JSON.stringify({ valor }),
+    }),
+  aplicarCura: (mesaId: string, fichaId: string, valor: number) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/cura`, {
+      method: 'POST',
+      body: JSON.stringify({ valor }),
+    }),
+  definirPvTemporario: (mesaId: string, fichaId: string, valor: number) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/pv-temporario`, {
+      method: 'PUT',
+      body: JSON.stringify({ valor }),
+    }),
+  alterarRecurso: (mesaId: string, fichaId: string, chave: string, gasto: number) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/recursos/${encodeURIComponent(chave)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ gasto }),
+    }),
 }
 
 /** Endereço que inicia o login com Discord (redireciona para o Discord). */

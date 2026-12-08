@@ -86,7 +86,13 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
   }
 
   if (mesaSelecionadaId) {
-    return <TelaMesa mesaId={mesaSelecionadaId} aoVoltar={() => setMesaSelecionadaId(null)} />
+    return (
+      <TelaMesa
+        mesaId={mesaSelecionadaId}
+        usuarioId={usuario.id}
+        aoVoltar={() => setMesaSelecionadaId(null)}
+      />
+    )
   }
 
   return (
