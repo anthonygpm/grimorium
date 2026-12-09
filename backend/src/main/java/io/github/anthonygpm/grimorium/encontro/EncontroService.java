@@ -128,7 +128,8 @@ public class EncontroService {
                     "Limite de combatentes atingido neste encontro.");
         }
 
-        UUID combatenteAtualId = idCombatenteAtual(encontro, lista);
+        boolean inicioDoEncontro = encontro.getRodada() == 1 && encontro.getIndiceTurno() == 0;
+        UUID combatenteAtualId = inicioDoEncontro ? null : idCombatenteAtual(encontro, lista);
         Combatente novo = criarCombatente(encontro.getId(), mesaId, pedido, lista.size());
         lista.add(novo);
 
