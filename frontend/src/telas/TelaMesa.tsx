@@ -20,9 +20,11 @@ import {
   ErroApi,
   rotuloSistema,
   type ConviteInfo,
+  type EncontroEstado,
   type EstadoFicha,
   type MesaDetalhe,
 } from '../api.ts'
+import { PainelEncontro } from '../componentes/PainelEncontro.tsx'
 import { PainelEstadoFichas } from '../componentes/PainelEstadoFichas.tsx'
 import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
@@ -48,6 +50,8 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
 
   const [estados, setEstados] = useState<EstadoFicha[]>([])
   const [carregandoEstados, setCarregandoEstados] = useState(true)
+  const [encontroEstado, setEncontroEstado] = useState<EncontroEstado>({ ativo: false, encontro: null })
+  const [carregandoEncontro, setCarregandoEncontro] = useState(true)
 
   const atualizarEstadoNaLista = useCallback((atualizado: EstadoFicha) => {
     setEstados((atuais) => {
@@ -63,6 +67,10 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     (evento: EventoDaMesa) => {
       if (evento.tipo === 'ESTADO_FICHA_ATUALIZADO' && evento.dados) {
         atualizarEstadoNaLista(evento.dados as EstadoFicha)
+        return
+      }
+      if (evento.tipo === 'ENCONTRO_ATUALIZADO' && evento.dados) {
+        setEncontroEstado(evento.dados as EncontroEstado)
         return
       }
       if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
@@ -93,9 +101,11 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     let ativo = true
     setCarregando(true)
     setCarregandoEstados(true)
+    setCarregandoEncontro(true)
     setErro(null)
     setConvite(null)
     setEstados([])
+    setEncontroEstado({ ativo: false, encontro: null })
     api
       .estadosDaMesa(mesaId)
       .then((lista) => {
@@ -107,6 +117,19 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
       .finally(() => {
         if (ativo) {
           setCarregandoEstados(false)
+        }
+      })
+    api
+      .encontroDaMesa(mesaId)
+      .then((dadosEncontro) => {
+        if (ativo) {
+          setEncontroEstado(dadosEncontro)
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (ativo) {
+          setCarregandoEncontro(false)
         }
       })
     api
@@ -300,6 +323,15 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
                 </Stack>
               </Card>
             )}
+
+            <PainelEncontro
+              mesaId={mesaId}
+              meuPapel={mesa.meuPapel}
+              estados={estados}
+              encontroEstado={encontroEstado}
+              carregando={carregandoEncontro}
+              aoAtualizarEncontro={setEncontroEstado}
+            />
 
             <PainelEstadoFichas
               mesaId={mesaId}

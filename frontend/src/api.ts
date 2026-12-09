@@ -95,6 +95,47 @@ export interface CriarEstadoFichaPedido {
   donoId?: string | null
 }
 
+export interface Combatente {
+  id: string
+  fichaId: string | null
+  nome: string
+  npc: boolean
+  iniciativa: number
+  bonusIniciativa: number
+  ordem: number
+  turnoAtual: boolean
+}
+
+export interface Encontro {
+  id: string
+  mesaId: string
+  nome: string
+  rodada: number
+  indiceTurno: number
+  combatenteAtualId: string | null
+  criadoEm: string
+  combatentes: Combatente[]
+}
+
+export interface EncontroEstado {
+  ativo: boolean
+  encontro: Encontro | null
+}
+
+export interface IniciarEncontroPedido {
+  nome?: string
+}
+
+export interface AdicionarCombatentePedido {
+  fichaId?: string | null
+  nome?: string
+  npc?: boolean
+  rolarIniciativa?: boolean
+  iniciativa?: number | null
+  bonusIniciativa?: number | null
+  manterOrdemManual?: boolean
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -180,6 +221,42 @@ export const api = {
     requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/recursos/${encodeURIComponent(chave)}`, {
       method: 'PUT',
       body: JSON.stringify({ gasto }),
+    }),
+  encontroDaMesa: (mesaId: string) => requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro`),
+  iniciarEncontro: (mesaId: string, pedido: IniciarEncontroPedido = {}) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  adicionarCombatente: (mesaId: string, pedido: AdicionarCombatentePedido) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/combatentes`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  removerCombatente: (mesaId: string, combatenteId: string) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/combatentes/${combatenteId}`, {
+      method: 'DELETE',
+    }),
+  reordenarEncontro: (mesaId: string, combatenteIds: string[]) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/ordem`, {
+      method: 'PUT',
+      body: JSON.stringify({ combatenteIds }),
+    }),
+  ordenarEncontroPorIniciativa: (mesaId: string) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/ordenar-por-iniciativa`, {
+      method: 'POST',
+    }),
+  avancarTurno: (mesaId: string) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/proximo-turno`, {
+      method: 'POST',
+    }),
+  voltarTurno: (mesaId: string) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro/turno-anterior`, {
+      method: 'POST',
+    }),
+  encerrarEncontro: (mesaId: string) =>
+    requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro`, {
+      method: 'DELETE',
     }),
 }
 
