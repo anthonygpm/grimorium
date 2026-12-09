@@ -90,6 +90,7 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
     return (
       <TelaMesa
         mesaId={mesaSelecionadaId}
+        usuarioId={usuario.id}
         aoVoltar={() => setMesaSelecionadaId(null)}
         aoSerRemovido={(mensagem) => {
           setAvisoMesa(mensagem)

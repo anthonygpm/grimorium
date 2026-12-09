@@ -10,6 +10,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import io.github.anthonygpm.grimorium.estado.EstadoInvalidoException;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoInvalidaException;
 
 /**
@@ -39,6 +40,11 @@ public class TratadorDeErros {
         var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
         problema.setProperty("campos", e.campos());
         return problema;
+    }
+
+    @ExceptionHandler(EstadoInvalidoException.class)
+    ProblemDetail estadoInvalido(EstadoInvalidoException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 
     @ExceptionHandler(DefinicaoInvalidaException.class)

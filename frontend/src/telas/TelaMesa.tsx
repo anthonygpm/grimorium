@@ -15,12 +15,21 @@ import {
 } from '@mantine/core'
 import { useCallback, useEffect, useState } from 'react'
 
-import { api, ErroApi, rotuloSistema, type ConviteInfo, type MesaDetalhe } from '../api.ts'
+import {
+  api,
+  ErroApi,
+  rotuloSistema,
+  type ConviteInfo,
+  type EstadoFicha,
+  type MesaDetalhe,
+} from '../api.ts'
+import { PainelEstadoFichas } from '../componentes/PainelEstadoFichas.tsx'
 import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
 
 interface Props {
   mesaId: string
+  usuarioId: string
   aoVoltar: () => void
   aoSerRemovido?: (mensagem: string) => void
 }
@@ -32,13 +41,30 @@ const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
   desconectado: { cor: 'red', texto: 'Offline' },
 }
 
-export function TelaMesa({ mesaId, aoVoltar, aoSerRemovido }: Props) {
+export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) {
   const [mesa, setMesa] = useState<MesaDetalhe | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
 
+  const [estados, setEstados] = useState<EstadoFicha[]>([])
+  const [carregandoEstados, setCarregandoEstados] = useState(true)
+
+  const atualizarEstadoNaLista = useCallback((atualizado: EstadoFicha) => {
+    setEstados((atuais) => {
+      const existe = atuais.some((item) => item.fichaId === atualizado.fichaId)
+      if (!existe) {
+        return [...atuais, atualizado].sort((a, b) => a.nomePersonagem.localeCompare(b.nomePersonagem))
+      }
+      return atuais.map((item) => (item.fichaId === atualizado.fichaId ? atualizado : item))
+    })
+  }, [])
+
   const aoReceberEvento = useCallback(
     (evento: EventoDaMesa) => {
+      if (evento.tipo === 'ESTADO_FICHA_ATUALIZADO' && evento.dados) {
+        atualizarEstadoNaLista(evento.dados as EstadoFicha)
+        return
+      }
       if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
         const dados = evento.dados as { motivo?: string } | null
         const mensagem = dados?.motivo ?? 'Você foi removido desta mesa pelo mestre.'
@@ -49,7 +75,7 @@ export function TelaMesa({ mesaId, aoVoltar, aoSerRemovido }: Props) {
         }
       }
     },
-    [aoSerRemovido, aoVoltar],
+    [atualizarEstadoNaLista, aoSerRemovido, aoVoltar],
   )
 
   const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)
@@ -66,8 +92,23 @@ export function TelaMesa({ mesaId, aoVoltar, aoSerRemovido }: Props) {
   useEffect(() => {
     let ativo = true
     setCarregando(true)
+    setCarregandoEstados(true)
     setErro(null)
     setConvite(null)
+    setEstados([])
+    api
+      .estadosDaMesa(mesaId)
+      .then((lista) => {
+        if (ativo) {
+          setEstados(lista)
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (ativo) {
+          setCarregandoEstados(false)
+        }
+      })
     api
       .mesa(mesaId)
       .then((dados) => {
@@ -259,6 +300,16 @@ export function TelaMesa({ mesaId, aoVoltar, aoSerRemovido }: Props) {
                 </Stack>
               </Card>
             )}
+
+            <PainelEstadoFichas
+              mesaId={mesaId}
+              usuarioId={usuarioId}
+              meuPapel={mesa.meuPapel}
+              participantes={mesa.participantes}
+              estados={estados}
+              carregando={carregandoEstados}
+              aoAtualizarEstado={atualizarEstadoNaLista}
+            />
 
             <Card withBorder shadow="sm" padding="lg">
               <Stack gap="sm">
