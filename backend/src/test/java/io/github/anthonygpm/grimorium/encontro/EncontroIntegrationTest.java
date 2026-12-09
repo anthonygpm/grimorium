@@ -444,4 +444,25 @@ class EncontroIntegrationTest {
         JsonNode estadoFinal = jsonMapper.readTree(get(mestre, base).body()).get("encontro");
         assertThat(estadoFinal.get("indiceTurno").asInt()).isEqualTo(2);
     }
+
+    @Test
+    void adicionarCombatenteComFichaInexistenteOuDeOutraMesaDa404() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        UUID mesaId = criarMesa(mestre, "Mesa Principal");
+        UUID outraMesaId = criarMesa(mestre, "Outra Mesa");
+        UUID fichaOutraMesa = criarEstadoFicha(mestre, outraMesaId, "Personagem Estrangeiro");
+
+        String base = "/api/mesas/" + mesaId + "/encontro";
+        assertThat(post(mestre, base, "{\"nome\": \"Combate\"}").statusCode()).isEqualTo(201);
+
+        assertThat(post(mestre, base + "/combatentes", """
+                {"fichaId": "%s", "nome": "Fantasma", "rolarIniciativa": true}""".formatted(UUID.randomUUID()))
+                .statusCode()).isEqualTo(404);
+        assertThat(post(mestre, base + "/combatentes", """
+                {"fichaId": "%s", "rolarIniciativa": true}""".formatted(fichaOutraMesa))
+                .statusCode()).isEqualTo(404);
+
+        JsonNode encontro = jsonMapper.readTree(get(mestre, base).body()).get("encontro");
+        assertThat(encontro.get("combatentes")).isEmpty();
+    }
 }

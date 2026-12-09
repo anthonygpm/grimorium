@@ -296,7 +296,13 @@ public class EncontroService {
                                        UUID mesaId,
                                        AdicionarCombatenteRequest pedido,
                                        int ordem) {
-        String nome = resolverNomeCombatente(mesaId, pedido);
+        EstadoFicha estado = null;
+        if (pedido.fichaId() != null) {
+            estado = estados.findById(pedido.fichaId())
+                    .filter(e -> e.getMesaId().equals(mesaId))
+                    .orElseThrow(() -> new RecursoNaoEncontradoException("Ficha não encontrada nesta mesa."));
+        }
+        String nome = resolverNomeCombatente(pedido, estado);
         int bonus;
         int iniciativa;
 
@@ -323,14 +329,12 @@ public class EncontroService {
                 ordem);
     }
 
-    private String resolverNomeCombatente(UUID mesaId, AdicionarCombatenteRequest pedido) {
+    private String resolverNomeCombatente(AdicionarCombatenteRequest pedido, EstadoFicha estado) {
         if (pedido.nome() != null && !pedido.nome().isBlank()) {
             return pedido.nome().trim();
         }
-        if (pedido.fichaId() != null) {
-            return estados.findByFichaIdAndMesaId(pedido.fichaId(), mesaId)
-                    .map(EstadoFicha::getNomePersonagem)
-                    .orElseThrow(() -> new RequisicaoInvalidaException("nome", "Informe o nome do combatente."));
+        if (estado != null) {
+            return estado.getNomePersonagem();
         }
         throw new RequisicaoInvalidaException("nome", "Informe o nome do combatente.");
     }
