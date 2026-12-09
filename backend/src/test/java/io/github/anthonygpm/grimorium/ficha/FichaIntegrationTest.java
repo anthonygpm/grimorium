@@ -187,8 +187,8 @@ class FichaIntegrationTest {
     @Test
     void permissoesDeCriacaoEEdicao() throws Exception {
         var mestre = entrar("Mestre");
-        var jogadorA = entrar("A");
-        var jogadorB = entrar("B");
+        var jogadorA = entrar("Jogador A");
+        var jogadorB = entrar("Jogador B");
         var estranho = entrar("Estranho");
         UUID mesaId = criarMesa(mestre);
         adicionarJogador(mesaId, jogadorA);
