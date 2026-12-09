@@ -20,6 +20,8 @@ import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.CriarEstadoFichaReq
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.EstadoFichaResponse;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.PvTemporarioRequest;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.RecursoGastoRequest;
+import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
+import io.github.anthonygpm.grimorium.ficha.FichaService;
 import jakarta.validation.Valid;
 
 /**
@@ -30,9 +32,11 @@ import jakarta.validation.Valid;
 public class EstadoFichaController {
 
     private final EstadoFichaService servico;
+    private final FichaService fichas;
 
-    public EstadoFichaController(EstadoFichaService servico) {
+    public EstadoFichaController(EstadoFichaService servico, FichaService fichas) {
         this.servico = servico;
+        this.fichas = fichas;
     }
 
     @GetMapping
@@ -46,7 +50,10 @@ public class EstadoFichaController {
     public EstadoFichaResponse criar(@AuthenticationPrincipal UsuarioPrincipal principal,
                                      @PathVariable UUID mesaId,
                                      @Valid @RequestBody CriarEstadoFichaRequest pedido) {
-        return servico.criar(mesaId, principal.getId(), pedido);
+        // Cria uma ficha de verdade (com valores padrão); o estado nasce junto com ela.
+        var ficha = fichas.criar(mesaId, principal.getId(),
+                new CriarFichaRequest(pedido.nomePersonagem(), pedido.donoId(), null));
+        return servico.buscar(mesaId, ficha.id(), principal.getId());
     }
 
     @PostMapping("/{fichaId}/dano")

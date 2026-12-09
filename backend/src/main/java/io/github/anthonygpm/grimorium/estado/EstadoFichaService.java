@@ -11,7 +11,6 @@ import org.springframework.transaction.annotation.Transactional;
 import io.github.anthonygpm.grimorium.erro.AcessoNegadoException;
 import io.github.anthonygpm.grimorium.erro.ConflitoException;
 import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
-import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.CriarEstadoFichaRequest;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.EstadoFichaResponse;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.RecursoEstadoResponse;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
@@ -60,24 +59,42 @@ public class EstadoFichaService {
                 .toList();
     }
 
+    /**
+     * Cria o estado ao vivo de uma ficha recém-criada, com PV cheio. Chamado pela
+     * {@code FichaService}: o estado sempre nasce junto com a ficha.
+     */
     @Transactional
-    public EstadoFichaResponse criar(UUID mesaId, UUID usuarioId, CriarEstadoFichaRequest pedido) {
-        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
-        UUID donoId = resolverDonoParaCriacao(mesaId, usuarioId, participacao, pedido.donoId());
-
-        UUID fichaId = pedido.fichaId() != null ? pedido.fichaId() : UUID.randomUUID();
+    public EstadoFichaResponse criarParaFicha(UUID fichaId, UUID mesaId, UUID donoId, String nomePersonagem) {
         if (estados.existsById(fichaId)) {
             throw new ConflitoException("Já existe estado ao vivo para esta ficha.");
         }
-
         FichaCalculada calculada = calculadora.calcular(fichaId);
-        int pvMax = pvMaximo(calculada);
-        EstadoFicha salvo = estados.save(new EstadoFicha(
-                fichaId, mesaId, donoId, pedido.nomePersonagem().trim(), pvMax));
+        EstadoFicha salvo = estados.save(new EstadoFicha(fichaId, mesaId, donoId, nomePersonagem, pvMaximo(calculada)));
 
         EstadoFichaResponse resposta = respostaDe(salvo, calculada);
         publicador.publicar(mesaId, EVENTO_ATUALIZADO, resposta);
         return resposta;
+    }
+
+    /**
+     * A ficha mudou (nome ou valores base): atualiza o nome e republica o estado com os
+     * novos máximos. O PV atual não muda; se o máximo caiu, a resposta já limita ao máximo.
+     */
+    @Transactional
+    public void aoAlterarFicha(UUID fichaId, UUID mesaId, String nomePersonagem) {
+        estados.findByFichaIdAndMesaId(fichaId, mesaId).ifPresent(estado -> {
+            estado.renomear(nomePersonagem);
+            salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        });
+    }
+
+    @Transactional(readOnly = true)
+    public EstadoFichaResponse buscar(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        exigirParticipacao(mesaId, usuarioId);
+        EstadoFicha estado = estados.findById(fichaId)
+                .filter(e -> e.getMesaId().equals(mesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Estado da ficha não encontrado."));
+        return respostaDe(estado, calculadora.calcular(fichaId));
     }
 
     @Transactional
@@ -147,19 +164,6 @@ public class EstadoFichaService {
             throw new AcessoNegadoException("Você só pode alterar a própria ficha.");
         }
         return estado;
-    }
-
-    private UUID resolverDonoParaCriacao(UUID mesaId, UUID usuarioId, Participacao participacao, UUID donoPedido) {
-        if (participacao.getPapel() != Papel.MESTRE) {
-            if (donoPedido != null && !donoPedido.equals(usuarioId)) {
-                throw new AcessoNegadoException("Jogador só pode criar estado para a própria ficha.");
-            }
-            return usuarioId;
-        }
-        if (donoPedido != null && participacoes.buscarNaMesa(mesaId, donoPedido).isEmpty()) {
-            throw new EstadoInvalidoException("O dono informado não participa desta mesa.");
-        }
-        return donoPedido;
     }
 
     private EstadoFichaResponse respostaDe(EstadoFicha estado, FichaCalculada calculada) {
