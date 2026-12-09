@@ -93,14 +93,11 @@ public class RolagemService {
         boolean secreta = pedido.ehSecreta();
         validarSegredo(participacao, secreta);
 
-        EstadoFicha estado = estados.findById(pedido.fichaId()).orElse(null);
-        if (estado != null) {
-            if (!estado.getMesaId().equals(mesaId)) {
-                throw new RecursoNaoEncontradoException("Ficha não encontrada nesta mesa.");
-            }
-            if (participacao.getPapel() != Papel.MESTRE && !estado.pertenceA(autor.getId())) {
-                throw new AcessoNegadoException("Você só pode rolar com a própria ficha.");
-            }
+        EstadoFicha estado = estados.findById(pedido.fichaId())
+                .filter(e -> e.getMesaId().equals(mesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Ficha não encontrada nesta mesa."));
+        if (participacao.getPapel() != Papel.MESTRE && !estado.pertenceA(autor.getId())) {
+            throw new AcessoNegadoException("Você só pode rolar com a própria ficha.");
         }
 
         String chave = pedido.chave().trim();

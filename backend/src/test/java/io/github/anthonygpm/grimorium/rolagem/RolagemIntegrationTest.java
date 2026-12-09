@@ -356,4 +356,26 @@ class RolagemIntegrationTest {
         assertThat(historicoMestre).hasSize(1);
         assertThat(historicoJogador).isEmpty();
     }
+
+    @Test
+    void rolarCampoComFichaInexistenteOuDeOutraMesaDa404ENaoGravaHistorico() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        UUID mesaId = criarMesa(mestre, "Mesa A");
+        UUID outraMesaId = criarMesa(mestre, "Mesa B");
+        adicionarJogador(mesaId, jogador.usuarioId());
+
+        String fichaOutraMesa = criarEstado(mestre, outraMesaId, "Ficha Estrangeira");
+        String urlCampo = "/api/mesas/" + mesaId + "/rolagens/campo";
+
+        assertThat(post(jogador, urlCampo, """
+                {"fichaId": "%s", "chave": "atletismo"}""".formatted(UUID.randomUUID())).statusCode())
+                .isEqualTo(404);
+        assertThat(post(jogador, urlCampo, """
+                {"fichaId": "%s", "chave": "atletismo"}""".formatted(fichaOutraMesa)).statusCode())
+                .isEqualTo(404);
+
+        JsonNode historico = jsonMapper.readTree(get(mestre, "/api/mesas/" + mesaId + "/rolagens").body());
+        assertThat(historico).isEmpty();
+    }
 }
