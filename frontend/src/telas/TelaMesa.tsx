@@ -22,8 +22,10 @@ import {
   type ConviteInfo,
   type EstadoFicha,
   type MesaDetalhe,
+  type Rolagem,
 } from '../api.ts'
 import { PainelEstadoFichas } from '../componentes/PainelEstadoFichas.tsx'
+import { PainelRolagens } from '../componentes/PainelRolagens.tsx'
 import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
 
@@ -48,6 +50,8 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
 
   const [estados, setEstados] = useState<EstadoFicha[]>([])
   const [carregandoEstados, setCarregandoEstados] = useState(true)
+  const [rolagens, setRolagens] = useState<Rolagem[]>([])
+  const [carregandoRolagens, setCarregandoRolagens] = useState(true)
 
   const atualizarEstadoNaLista = useCallback((atualizado: EstadoFicha) => {
     setEstados((atuais) => {
@@ -59,10 +63,18 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     })
   }, [])
 
+  const adicionarRolagemNoHistorico = useCallback((nova: Rolagem) => {
+    setRolagens((atuais) => (atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais]))
+  }, [])
+
   const aoReceberEvento = useCallback(
     (evento: EventoDaMesa) => {
       if (evento.tipo === 'ESTADO_FICHA_ATUALIZADO' && evento.dados) {
         atualizarEstadoNaLista(evento.dados as EstadoFicha)
+        return
+      }
+      if (evento.tipo === 'NOVA_ROLAGEM' && evento.dados) {
+        adicionarRolagemNoHistorico(evento.dados as Rolagem)
         return
       }
       if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
@@ -75,7 +87,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
         }
       }
     },
-    [atualizarEstadoNaLista, aoSerRemovido, aoVoltar],
+    [atualizarEstadoNaLista, adicionarRolagemNoHistorico, aoSerRemovido, aoVoltar],
   )
 
   const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)
@@ -93,9 +105,11 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     let ativo = true
     setCarregando(true)
     setCarregandoEstados(true)
+    setCarregandoRolagens(true)
     setErro(null)
     setConvite(null)
     setEstados([])
+    setRolagens([])
     api
       .estadosDaMesa(mesaId)
       .then((lista) => {
@@ -107,6 +121,19 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
       .finally(() => {
         if (ativo) {
           setCarregandoEstados(false)
+        }
+      })
+    api
+      .rolagensDaMesa(mesaId)
+      .then((lista) => {
+        if (ativo) {
+          setRolagens(lista)
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (ativo) {
+          setCarregandoRolagens(false)
         }
       })
     api
@@ -309,6 +336,16 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
               estados={estados}
               carregando={carregandoEstados}
               aoAtualizarEstado={atualizarEstadoNaLista}
+            />
+
+            <PainelRolagens
+              mesaId={mesaId}
+              usuarioId={usuarioId}
+              meuPapel={mesa.meuPapel}
+              estados={estados}
+              rolagens={rolagens}
+              carregando={carregandoRolagens}
+              aoRegistrarRolagem={adicionarRolagemNoHistorico}
             />
 
             <Card withBorder shadow="sm" padding="lg">
