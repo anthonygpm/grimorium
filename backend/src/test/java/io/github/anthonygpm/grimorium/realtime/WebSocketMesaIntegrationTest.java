@@ -307,4 +307,56 @@ class WebSocketMesaIntegrationTest {
         assertThat(erroJogador.get(3, TimeUnit.SECONDS)).isNotNull();
         assertThat(mensagensMestre.poll(300, TimeUnit.MILLISECONDS)).isNull();
     }
+
+    @Test
+    void jogadorRemovidoRecebeAvisoEDeixaDeReceberEventosDaMesa() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        UUID mesaId = criarMesa(mestre, "Mesa com Remoção");
+        participacoes.save(new Participacao(
+                mesas.findById(mesaId).orElseThrow(),
+                usuarios.findById(jogador.usuarioId()).orElseThrow(),
+                Papel.JOGADOR));
+
+        String topico = PublicadorDaMesa.topicoDaMesa(mesaId);
+        String filaUsuario = PublicadorDaMesa.destinoFilaUsuario(mesaId);
+
+        BlockingQueue<String> eventosMestre = new LinkedBlockingQueue<>();
+        BlockingQueue<String> eventosJogadorTopico = new LinkedBlockingQueue<>();
+        BlockingQueue<String> eventosJogadorFila = new LinkedBlockingQueue<>();
+        CompletableFuture<Throwable> erroJogador = new CompletableFuture<>();
+
+        StompSession sessaoMestre = conectar(mestre, new CompletableFuture<>());
+        StompSession sessaoJogador = conectar(jogador, erroJogador);
+        sessaoMestre.subscribe(topico, coletor(eventosMestre));
+        sessaoJogador.subscribe(topico, coletor(eventosJogadorTopico));
+        sessaoJogador.subscribe(filaUsuario, coletor(eventosJogadorFila));
+
+        aguardarAssinaturas(topico, 2);
+        aguardarAssinaturas(filaUsuario, 1);
+
+        var remocao = mestre.cliente().send(
+                HttpRequest.newBuilder(httpUri("/api/mesas/" + mesaId + "/participantes/" + jogador.usuarioId()))
+                        .DELETE()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(remocao.statusCode()).isEqualTo(204);
+
+        String aviso = eventosJogadorFila.poll(3, TimeUnit.SECONDS);
+        assertThat(aviso).isNotNull();
+        JsonNode eventoAviso = jsonMapper.readTree(aviso);
+        assertThat(eventoAviso.get("tipo").asString()).isEqualTo(GerenciadorAssinaturasMesa.EVENTO_REMOVIDO);
+        assertThat(eventoAviso.get("mesaId").asString()).isEqualTo(mesaId.toString());
+
+        assertThat(registroUsuarios.findSubscriptions(s -> topico.equals(s.getDestination()))).hasSize(1);
+        assertThat(registroUsuarios.findSubscriptions(s -> filaUsuario.equals(s.getDestination()))).isEmpty();
+
+        publicador.publicar(mesaId, "POS_REMOCAO", Map.of("segredo", 123));
+
+        assertThat(eventosMestre.poll(3, TimeUnit.SECONDS)).contains("POS_REMOCAO");
+        assertThat(eventosJogadorTopico.poll(300, TimeUnit.MILLISECONDS)).isNull();
+
+        sessaoJogador.subscribe(topico, coletor(eventosJogadorTopico));
+        assertThat(erroJogador.get(3, TimeUnit.SECONDS)).isNotNull();
+    }
 }

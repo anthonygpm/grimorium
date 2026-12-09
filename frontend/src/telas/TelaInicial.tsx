@@ -41,6 +41,7 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
   const [mesaSelecionadaId, setMesaSelecionadaId] = useState<string | null>(mesaInicialId ?? null)
+  const [avisoMesa, setAvisoMesa] = useState<string | null>(null)
   const [saindo, setSaindo] = useState(false)
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
 
@@ -91,6 +92,10 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
         mesaId={mesaSelecionadaId}
         usuarioId={usuario.id}
         aoVoltar={() => setMesaSelecionadaId(null)}
+        aoSerRemovido={(mensagem) => {
+          setAvisoMesa(mensagem)
+          setMesaSelecionadaId(null)
+        }}
       />
     )
   }
@@ -114,6 +119,17 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
           <Title order={2}>Minhas mesas</Title>
           <Button onClick={abrirModal}>Nova mesa</Button>
         </Group>
+
+        {avisoMesa && (
+          <Alert
+            color="yellow"
+            title="Você saiu da mesa"
+            withCloseButton
+            onClose={() => setAvisoMesa(null)}
+          >
+            {avisoMesa}
+          </Alert>
+        )}
 
         {erroConvite && (
           <Alert

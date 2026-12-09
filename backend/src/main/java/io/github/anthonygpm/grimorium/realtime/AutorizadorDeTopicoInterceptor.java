@@ -60,6 +60,9 @@ public class AutorizadorDeTopicoInterceptor implements ChannelInterceptor {
 
     private static UsuarioPrincipal exigirUsuario(StompHeaderAccessor accessor, Message<?> message) {
         Principal user = accessor.getUser();
+        if (user instanceof SessaoUsuarioPrincipal sessao) {
+            return sessao.usuario();
+        }
         if (user instanceof Authentication auth && auth.getPrincipal() instanceof UsuarioPrincipal principal) {
             return principal;
         }

@@ -31,6 +31,7 @@ interface Props {
   mesaId: string
   usuarioId: string
   aoVoltar: () => void
+  aoSerRemovido?: (mensagem: string) => void
 }
 
 const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
@@ -40,7 +41,7 @@ const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
   desconectado: { cor: 'red', texto: 'Offline' },
 }
 
-export function TelaMesa({ mesaId, usuarioId, aoVoltar }: Props) {
+export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) {
   const [mesa, setMesa] = useState<MesaDetalhe | null>(null)
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState<string | null>(null)
@@ -62,9 +63,19 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar }: Props) {
     (evento: EventoDaMesa) => {
       if (evento.tipo === 'ESTADO_FICHA_ATUALIZADO' && evento.dados) {
         atualizarEstadoNaLista(evento.dados as EstadoFicha)
+        return
+      }
+      if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
+        const dados = evento.dados as { motivo?: string } | null
+        const mensagem = dados?.motivo ?? 'Você foi removido desta mesa pelo mestre.'
+        if (aoSerRemovido) {
+          aoSerRemovido(mensagem)
+        } else {
+          aoVoltar()
+        }
       }
     },
-    [atualizarEstadoNaLista],
+    [atualizarEstadoNaLista, aoSerRemovido, aoVoltar],
   )
 
   const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)

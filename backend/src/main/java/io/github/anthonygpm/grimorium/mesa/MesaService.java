@@ -3,6 +3,7 @@ package io.github.anthonygpm.grimorium.mesa;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +26,15 @@ public class MesaService {
     private final ParticipacaoRepository participacoes;
     private final UsuarioRepository usuarios;
     private final SistemaService sistemas;
+    private final ApplicationEventPublisher eventos;
 
     public MesaService(MesaRepository mesas, ParticipacaoRepository participacoes, UsuarioRepository usuarios,
-                       SistemaService sistemas) {
+                       SistemaService sistemas, ApplicationEventPublisher eventos) {
         this.mesas = mesas;
         this.participacoes = participacoes;
         this.usuarios = usuarios;
         this.sistemas = sistemas;
+        this.eventos = eventos;
     }
 
     /**
@@ -99,6 +102,7 @@ public class MesaService {
             throw new ConflitoException("O mestre não pode ser removido da mesa.");
         }
         participacoes.delete(alvo);
+        eventos.publishEvent(new ParticipanteRemovidoEvent(mesaId, alvoUsuarioId));
     }
 
     Participacao exigirMestre(UUID mesaId, UUID usuarioId) {
