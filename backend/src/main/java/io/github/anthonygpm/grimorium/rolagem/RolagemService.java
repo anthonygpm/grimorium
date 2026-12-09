@@ -73,7 +73,8 @@ public class RolagemService {
     @Transactional
     public RolagemResponse rolarExpressao(UUID mesaId, UsuarioPrincipal autor, RolarExpressaoRequest pedido) {
         Participacao participacao = exigirParticipacao(mesaId, autor.getId());
-        validarSegredo(participacao, pedido.secreta());
+        boolean secreta = pedido.ehSecreta();
+        validarSegredo(participacao, secreta);
 
         ResultadoRolagem resultado = motor.rolarExpressao(pedido.expressao(), pedido.modo());
         return registrarEPublicar(
@@ -83,13 +84,14 @@ public class RolagemService {
                 null,
                 normalizarRotulo(pedido.rotulo()),
                 resultado,
-                pedido.secreta());
+                secreta);
     }
 
     @Transactional
     public RolagemResponse rolarCampo(UUID mesaId, UsuarioPrincipal autor, RolarCampoRequest pedido) {
         Participacao participacao = exigirParticipacao(mesaId, autor.getId());
-        validarSegredo(participacao, pedido.secreta());
+        boolean secreta = pedido.ehSecreta();
+        validarSegredo(participacao, secreta);
 
         EstadoFicha estado = estados.findById(pedido.fichaId()).orElse(null);
         if (estado != null) {
@@ -130,7 +132,7 @@ public class RolagemService {
                 chave,
                 rotulo,
                 resultado,
-                pedido.secreta());
+                secreta);
     }
 
     private RolagemResponse registrarEPublicar(UUID mesaId,

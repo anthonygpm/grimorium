@@ -20,7 +20,11 @@ public final class RolagemDtos {
             @NotBlank @Size(max = 64) String expressao,
             ModoRolagem modo,
             @Size(max = 80) String rotulo,
-            boolean secreta) {
+            Boolean secreta) {
+
+        boolean ehSecreta() {
+            return Boolean.TRUE.equals(secreta);
+        }
     }
 
     public record RolarCampoRequest(
@@ -29,7 +33,11 @@ public final class RolagemDtos {
             ModoRolagem modo,
             @Min(-10_000) @Max(10_000) Integer bonusExtra,
             @Size(max = 80) String rotulo,
-            boolean secreta) {
+            Boolean secreta) {
+
+        boolean ehSecreta() {
+            return Boolean.TRUE.equals(secreta);
+        }
     }
 
     public record RolagemResponse(
