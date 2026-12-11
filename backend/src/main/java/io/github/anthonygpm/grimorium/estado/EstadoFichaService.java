@@ -15,6 +15,8 @@ import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.EstadoFichaResponse
 import io.github.anthonygpm.grimorium.estado.EstadoFichaDtos.RecursoEstadoResponse;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
 import io.github.anthonygpm.grimorium.ficha.FichaCalculada;
+import io.github.anthonygpm.grimorium.historico.HistoricoFichaService;
+import io.github.anthonygpm.grimorium.historico.TipoAlteracaoFicha;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
@@ -38,17 +40,20 @@ public class EstadoFichaService {
     private final CalculadoraDeFicha calculadora;
     private final PublicadorDaMesa publicador;
     private final JsonMapper jsonMapper;
+    private final HistoricoFichaService historico;
 
     public EstadoFichaService(EstadoFichaRepository estados,
                               ParticipacaoRepository participacoes,
                               CalculadoraDeFicha calculadora,
                               PublicadorDaMesa publicador,
-                              JsonMapper jsonMapper) {
+                              JsonMapper jsonMapper,
+                              HistoricoFichaService historico) {
         this.estados = estados;
         this.participacoes = participacoes;
         this.calculadora = calculadora;
         this.publicador = publicador;
         this.jsonMapper = jsonMapper;
+        this.historico = historico;
     }
 
     @Transactional(readOnly = true)
@@ -100,23 +105,52 @@ public class EstadoFichaService {
     @Transactional
     public EstadoFichaResponse aplicarDano(UUID mesaId, UUID fichaId, UUID usuarioId, int dano) {
         EstadoFicha estado = carregarParaEdicao(mesaId, fichaId, usuarioId);
+        int pvAntes = estado.getPvAtual();
+        int pvTempAntes = estado.getPvTemporario();
+
         estado.aplicarDano(dano);
-        return salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+
+        if (pvTempAntes != estado.getPvTemporario()) {
+            historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.PV_TEMPORARIO,
+                    "pv_temporario", String.valueOf(pvTempAntes), String.valueOf(estado.getPvTemporario()),
+                    "Absorveu dano de " + dano);
+        }
+        if (pvAntes != estado.getPvAtual() || pvTempAntes == estado.getPvTemporario()) {
+            historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.PV,
+                    "pv_atual", String.valueOf(pvAntes), String.valueOf(estado.getPvAtual()),
+                    "Dano de " + dano);
+        }
+        return resposta;
     }
 
     @Transactional
     public EstadoFichaResponse aplicarCura(UUID mesaId, UUID fichaId, UUID usuarioId, int cura) {
         EstadoFicha estado = carregarParaEdicao(mesaId, fichaId, usuarioId);
         FichaCalculada calculada = calculadora.calcular(fichaId);
+        int pvAntes = estado.getPvAtual();
+
         estado.aplicarCura(cura, pvMaximo(calculada));
-        return salvarEPublicar(mesaId, estado, calculada);
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculada);
+
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.PV,
+                "pv_atual", String.valueOf(pvAntes), String.valueOf(estado.getPvAtual()),
+                "Cura de " + cura);
+        return resposta;
     }
 
     @Transactional
     public EstadoFichaResponse definirPvTemporario(UUID mesaId, UUID fichaId, UUID usuarioId, int valor) {
         EstadoFicha estado = carregarParaEdicao(mesaId, fichaId, usuarioId);
+        int pvTempAntes = estado.getPvTemporario();
+
         estado.definirPvTemporario(valor);
-        return salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.PV_TEMPORARIO,
+                "pv_temporario", String.valueOf(pvTempAntes), String.valueOf(estado.getPvTemporario()),
+                "PV temporário definido");
+        return resposta;
     }
 
     @Transactional
@@ -134,13 +168,21 @@ public class EstadoFichaService {
         }
 
         Map<String, Integer> gastos = new TreeMap<>(lerRecursosGastos(estado.getRecursosGastos()));
+        int gastoAntes = Math.min(maximo, Math.max(0, gastos.getOrDefault(chave, 0)));
         if (gasto == 0) {
             gastos.remove(chave);
         } else {
             gastos.put(chave, gasto);
         }
         estado.atualizarRecursosGastos(jsonMapper.writeValueAsString(gastos));
-        return salvarEPublicar(mesaId, estado, calculada);
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculada);
+
+        int dispAntes = Math.max(0, maximo - gastoAntes);
+        int dispDepois = Math.max(0, maximo - gasto);
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.RECURSO,
+                chave, dispAntes + "/" + maximo, dispDepois + "/" + maximo,
+                "Gasto: " + gastoAntes + " -> " + gasto);
+        return resposta;
     }
 
     private EstadoFichaResponse salvarEPublicar(UUID mesaId, EstadoFicha estado, FichaCalculada calculada) {

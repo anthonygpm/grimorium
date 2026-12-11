@@ -261,6 +261,22 @@ export interface SalvarFichaPedido {
   valoresBase: ValoresBase
 }
 
+export type TipoAlteracaoFicha = 'PV' | 'PV_TEMPORARIO' | 'RECURSO' | 'VALOR_BASE' | 'FICHA'
+
+export interface RegistroAlteracaoFicha {
+  id: string
+  mesaId: string
+  fichaId: string
+  autorId: string
+  autorNome: string
+  tipo: TipoAlteracaoFicha
+  campo: string
+  valorAnterior: string | null
+  valorNovo: string | null
+  detalhe: string | null
+  ocorridoEm: string
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -302,6 +318,8 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 export const api = {
   definicaoSistema: (slug: string) => requisitar<DefinicaoSistema>(`/api/sistemas/${encodeURIComponent(slug)}`),
   fichasDaMesa: (mesaId: string) => requisitar<Ficha[]>(`/api/mesas/${mesaId}/fichas`),
+  historicoDaFicha: (mesaId: string, fichaId: string, limite = 100) =>
+    requisitar<RegistroAlteracaoFicha[]>(`/api/mesas/${mesaId}/fichas/${fichaId}/historico?limite=${limite}`),
   criarFicha: (mesaId: string, pedido: SalvarFichaPedido) =>
     requisitar<Ficha>(`/api/mesas/${mesaId}/fichas`, { method: 'POST', body: JSON.stringify(pedido) }),
   atualizarFicha: (mesaId: string, fichaId: string, pedido: SalvarFichaPedido) =>
