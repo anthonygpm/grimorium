@@ -52,3 +52,16 @@ jobs:
         run: |
           npm run lint
           npm run build
+
+  imagem:
+    # Garante que a imagem de produção (front + back numa imagem só) continua compilando.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Imagem de produção
+        run: docker build -t grimorium .
+      - name: Front embutido no JAR
+        run: |
+          id=$(docker create grimorium)
+          docker cp "$id:/app/app.jar" app.jar
+          unzip -l app.jar | grep -q 'BOOT-INF/classes/static/index.html'
