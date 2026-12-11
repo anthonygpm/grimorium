@@ -5,7 +5,7 @@ O Grimorium roda de graça com duas contas, as duas criadas com login do GitHub:
 | Peça | Onde | O que faz |
 | --- | --- | --- |
 | Servidor | **Render** (plano free) | Uma imagem só com o front e o back (`Dockerfile`). Publica sozinho a cada merge na `main` **depois que o CI passa** (`render.yaml`). |
-| Banco | **Neon** (plano free) | PostgreSQL 17 que não expira. Desliga quando ninguém usa e acorda sozinho. |
+| Banco | **Neon** (plano free) | PostgreSQL 18 que não expira. Desliga quando ninguém usa e acorda sozinho. |
 | Backup | **GitHub Actions** | `pg_dump` diário, **criptografado**, guardado por 7 dias (`.github/workflows/backup.yml`). |
 
 Tempo estimado: 30 minutos na primeira vez.
@@ -23,7 +23,7 @@ Tempo estimado: 30 minutos na primeira vez.
 1. Crie a conta em [neon.com](https://neon.com) (pode entrar com o GitHub).
 2. Crie um projeto:
    - **Nome:** `grimorium`
-   - **Postgres:** 17
+   - **Postgres:** 18 (o padrão do Neon; se escolher outra versão, ajuste a imagem `postgres:` em `.github/workflows/backup.yml`)
    - **Região:** **AWS US East (N. Virginia)**, a mesma região do servidor no Render, para as consultas serem rápidas.
 3. Em **Connect**, desligue **Connection pooling** (o Flyway, que cria as tabelas, precisa da conexão direta) e copie a connection string. Ela tem este formato:
    ```
