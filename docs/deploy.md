@@ -1,142 +1,105 @@
-# Deploy na Oracle Cloud (Always Free)
+# Deploy: Render (servidor) + Neon (banco)
 
-O Grimorium roda numa VM gratuita da Oracle com Docker: PostgreSQL, back-end, front servido pelo Caddy (HTTPS automático) e backup diário do banco. Depois de configurado, **todo merge na `main` com CI verde faz o deploy sozinho**.
+O Grimorium roda de graça com duas contas, as duas criadas com login do GitHub:
 
-| Peça | O que faz |
+| Peça | Onde | O que faz |
+| --- | --- | --- |
+| Servidor | **Render** (plano free) | Uma imagem só com o front e o back (`Dockerfile`). Publica sozinho a cada merge na `main` **depois que o CI passa** (`render.yaml`). |
+| Banco | **Neon** (plano free) | PostgreSQL 17 que não expira. Desliga quando ninguém usa e acorda sozinho. |
+| Backup | **GitHub Actions** | `pg_dump` diário, **criptografado**, guardado por 7 dias (`.github/workflows/backup.yml`). |
+
+Tempo estimado: 30 minutos na primeira vez.
+
+## Limites do plano gratuito (o que esperar)
+
+| Limite | Na prática |
 | --- | --- |
-| `deploy/compose.prod.yaml` | Sobe banco, back-end, web (Caddy) e backup |
-| `frontend/Caddyfile` | HTTPS, front, e repasse de `/api`, `/ws` e login do Discord para o back-end |
-| `.github/workflows/deploy.yml` | Depois do CI da `main`, entra na VM por SSH e atualiza |
-| `deploy/.env` (só na VM) | Domínio, senha do banco e chaves do Discord |
+| O servidor do Render dorme depois de 15 min sem uso | O primeiro acesso de cada sessão espera de 1 a 2 minutos o Spring subir. **Abra o site uns minutos antes de começar.** Durante a sessão, o tempo real (WebSocket) mantém o servidor acordado. |
+| Servidor com 512 MB e CPU pequena | Suficiente para o grupo; a imagem já vem ajustada para isso. |
+| Neon: 1 GB e 100 horas de processamento por mês | O banco só conta tempo enquanto o site está em uso: uma sessão de 4 h gasta cerca de 1 hora das 100. |
 
-Tempo estimado: 1 hora na primeira vez.
+## 1. Banco no Neon
 
-## 1. Conta e VM na Oracle
-
-1. Crie a conta em [oracle.com/cloud/free](https://www.oracle.com/cloud/free/). O cartão é pedido só para verificação; recursos *Always Free* não são cobrados.
-   - **Região inicial (home region):** escolha **Brazil East (São Paulo)** ou **Brazil Southeast (Vinhedo)**. Ela não pode ser trocada depois, e os recursos gratuitos ficam nela.
-2. Crie a VM em *Compute → Instances → Create instance*:
-   - **Imagem:** Ubuntu 24.04
-   - **Shape:** `VM.Standard.A1.Flex` (Ampere, ARM) com **1 OCPU e 6 GB**. Sobra para o grupo e deixa cota livre.
-   - **SSH keys:** baixe a chave privada que a Oracle gerar (é a *sua* chave de acesso).
-   - Se aparecer **"Out of capacity"**, tente outro *availability domain* ou mais tarde. Como último recurso, `VM.Standard.E2.1.Micro` (AMD, 1 GB) funciona, mas precisa de swap (passo 3).
-3. Anote o **IP público** da VM. Para ele não mudar, em *Networking → Reserved public IPs* reserve um IP e associe à VM.
-
-## 2. Liberar as portas 80 e 443
-
-A Oracle bloqueia em **dois lugares**; os dois precisam ser abertos.
-
-1. **Na nuvem:** *Networking → Virtual cloud networks → (sua VCN) → Security lists → Default* → *Add ingress rules*:
-   - Origem `0.0.0.0/0`, TCP, porta **80**
-   - Origem `0.0.0.0/0`, TCP, porta **443**
-2. **Dentro da VM** (as imagens Ubuntu da Oracle vêm com `iptables` fechando tudo):
-   ```bash
-   ssh -i chave-da-oracle.key ubuntu@IP_DA_VM
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT
-   sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT
-   sudo netfilter-persistent save
+1. Crie a conta em [neon.com](https://neon.com) (pode entrar com o GitHub).
+2. Crie um projeto:
+   - **Nome:** `grimorium`
+   - **Postgres:** 17
+   - **Região:** **AWS US East (N. Virginia)**, a mesma região do servidor no Render, para as consultas serem rápidas.
+3. Em **Connect**, desligue **Connection pooling** (o Flyway, que cria as tabelas, precisa da conexão direta) e copie a connection string. Ela tem este formato:
    ```
-
-## 3. Docker e o código na VM
-
-```bash
-curl -fsSL https://get.docker.com | sudo sh
-sudo usermod -aG docker ubuntu
-exit   # saia e entre de novo para o grupo docker valer
-```
-
-```bash
-git clone https://github.com/anthonygpm/grimorium.git ~/grimorium
-```
-
-Só na VM de 1 GB (AMD), crie swap de 2 GB:
-```bash
-sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
-echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
-```
-
-## 4. Domínio grátis (DuckDNS)
-
-O HTTPS precisa de um nome; o IP sozinho não serve.
-
-1. Entre em [duckdns.org](https://www.duckdns.org) com sua conta do GitHub ou Google.
-2. Crie um subdomínio (ex.: `grimorium` → `grimorium.duckdns.org`) e coloque o **IP público** da VM.
-
-Com o IP reservado (passo 1.3), não é preciso atualizar o DuckDNS depois.
-
-## 5. Configuração e primeira subida
-
-```bash
-cd ~/grimorium
-cp deploy/.env.example deploy/.env
-nano deploy/.env
-```
-
-Preencha `DOMINIO` (ex.: `grimorium.duckdns.org`), `EMAIL_ACME` (seu e-mail) e `DB_PASSWORD` (gere com `openssl rand -base64 32`). Deixe `PERFIS=producao` por enquanto (só e-mail e senha).
-
-```bash
-docker compose -f deploy/compose.prod.yaml --env-file deploy/.env up -d --build
-docker compose -f deploy/compose.prod.yaml --env-file deploy/.env logs -f
-```
-
-A primeira compilação leva alguns minutos. Quando aparecer `Started GrimoriumApplication` e o Caddy obtiver o certificado, abra `https://grimorium.duckdns.org`.
-
-## 6. Deploy automático pelo GitHub
-
-1. **No seu computador**, gere uma chave só para o deploy (sem senha):
-   ```bash
-   ssh-keygen -t ed25519 -f grimorium_deploy -N "" -C "deploy do grimorium"
+   postgresql://USUARIO:SENHA@ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require
    ```
-2. **Na VM**, autorize a chave pública:
+4. Separe as três partes, que vão para o Render:
+
+   | Variável | Valor |
+   | --- | --- |
+   | `DB_URL` | `jdbc:postgresql://ep-xxxx.us-east-1.aws.neon.tech/neondb?sslmode=require` (troque `postgresql://USUARIO:SENHA@` por `jdbc:postgresql://`) |
+   | `DB_USER` | o `USUARIO` |
+   | `DB_PASSWORD` | a `SENHA` |
+
+## 2. Servidor no Render
+
+1. Crie a conta em [render.com](https://render.com) entrando com o GitHub e autorize o acesso ao repositório `grimorium`.
+2. **New → Blueprint**, escolha o repositório `anthonygpm/grimorium`. O Render lê o `render.yaml`.
+3. Preencha `DB_URL`, `DB_USER` e `DB_PASSWORD` com os valores do passo 1.4 e clique em **Apply**.
+4. A primeira compilação leva uns 10 minutos. No fim, o endereço aparece no topo do serviço: `https://grimorium.onrender.com` (ou com um sufixo, se o nome já estiver em uso).
+5. Abra o endereço, crie a sua conta e uma mesa. As tabelas são criadas sozinhas no primeiro start.
+
+Daqui para frente, **todo merge na `main` publica sozinho**, mas só depois que o CI daquele commit passa.
+
+## 3. Backup diário
+
+1. Gere uma senha longa para os backups e **guarde num gerenciador de senhas** (sem ela, o backup não abre):
    ```bash
-   echo "CONTEÚDO DE grimorium_deploy.pub" >> ~/.ssh/authorized_keys
+   openssl rand -base64 32
    ```
-3. **No GitHub**, em *Settings → Secrets and variables → Actions → New repository secret*:
+2. No GitHub, em *Settings → Secrets and variables → Actions → New repository secret*:
 
    | Nome | Valor |
    | --- | --- |
-   | `VM_HOST` | IP público da VM |
-   | `VM_USUARIO` | `ubuntu` |
-   | `VM_CHAVE_SSH` | conteúdo inteiro do arquivo `grimorium_deploy` (a chave **privada**) |
+   | `BACKUP_BANCO_URL` | a connection string do Neon **no formato original** (`postgresql://USUARIO:SENHA@...`) |
+   | `BACKUP_SENHA` | a senha do passo 1 |
 
-4. Teste em *Actions → Deploy → Run workflow*. A partir daí, cada merge na `main` com CI verde atualiza o site.
+3. Teste em *Actions → Backup do banco → Run workflow*. O arquivo aparece em *Artifacts* na execução.
 
-Apague `grimorium_deploy` do seu computador depois de cadastrar o segredo, ou guarde-o num gerenciador de senhas.
+O repositório é público, então os artefatos podem ser baixados por qualquer pessoa: **é por isso que o backup é criptografado** (AES-256) antes de subir.
 
-## 7. Login com Discord (quando quiser ligar)
+### Restaurar um backup
+
+1. Baixe o artefato da execução desejada em *Actions → Backup do banco* e descompacte o `.zip`.
+2. No Neon, crie um banco vazio para receber os dados (ou use um *branch* novo do projeto).
+3. Restaure:
+   ```bash
+   gpg --decrypt grimorium-AAAA-MM-DD.sql.gz.gpg | gunzip | psql "postgresql://USUARIO:SENHA@HOST/BANCO?sslmode=require"
+   ```
+4. Aponte o `DB_URL` do Render para esse banco, se for o caso, e reinicie o serviço.
+
+O Neon também guarda um histórico curto do banco e permite voltar no tempo pelo painel (*Restore*). O backup do GitHub cobre os 7 dias completos.
+
+## 4. Login com Discord (quando quiser ligar)
 
 1. Em [discord.com/developers/applications](https://discord.com/developers/applications), crie um app. Em *OAuth2*, adicione o redirect:
-   `https://grimorium.duckdns.org/login/oauth2/code/discord`
-2. No `deploy/.env` da VM:
-   ```
-   PERFIS=producao,discord
-   DISCORD_CLIENT_ID=...
-   DISCORD_CLIENT_SECRET=...
-   ```
-3. `docker compose -f deploy/compose.prod.yaml --env-file deploy/.env up -d`
-
-## Backups
-
-O serviço `backup` faz um `pg_dump` compactado **por dia** em `~/grimorium/deploy/backups/` e apaga os com mais de 7 dias.
-
-Restaurar um backup (substitui os dados atuais):
-```bash
-cd ~/grimorium
-docker compose -f deploy/compose.prod.yaml --env-file deploy/.env stop backend
-docker compose -f deploy/compose.prod.yaml --env-file deploy/.env exec -T postgres \
-  psql -U grimorium -d postgres -c "DROP DATABASE grimorium WITH (FORCE);" -c "CREATE DATABASE grimorium OWNER grimorium;"
-gunzip -c deploy/backups/grimorium-AAAA-MM-DD_HHMM.sql.gz | \
-  docker compose -f deploy/compose.prod.yaml --env-file deploy/.env exec -T postgres psql -U grimorium -d grimorium
-docker compose -f deploy/compose.prod.yaml --env-file deploy/.env start backend
-```
-
-Os backups ficam na mesma VM: protegem contra erro de migração ou exclusão acidental, não contra perder a VM. Para isso, copie de vez em quando para fora (ex.: `scp`).
+   `https://grimorium.onrender.com/login/oauth2/code/discord` (com o seu endereço do Render)
+2. No Render, em *Environment* do serviço:
+   - `SPRING_PROFILES_ACTIVE` = `render,discord`
+   - `DISCORD_CLIENT_ID` e `DISCORD_CLIENT_SECRET` = as chaves do app
+3. Salve; o Render reinicia o serviço com o login do Discord ligado.
 
 ## Problemas comuns
 
 | Sintoma | Causa provável |
 | --- | --- |
-| Site não abre, nem em HTTP | Portas fechadas: confira os **dois** lugares do passo 2 |
-| Caddy não obtém certificado | DuckDNS apontando para IP errado, ou porta 80 fechada |
-| Login funciona mas a mesa não atualiza ao vivo | Algo entre o navegador e a VM bloqueando WebSocket; confira os logs do `web` |
-| Deploy do GitHub falha no SSH | `VM_CHAVE_SSH` sem a primeira/última linha, ou chave pública não está no `authorized_keys` |
+| Deploy falha com erro de conexão ao banco | `DB_URL` sem `jdbc:` no começo, ou com usuário e senha dentro da URL |
+| Deploy falha em `Flyway` | *Connection pooling* do Neon ligado: use a conexão direta (host sem `-pooler`) |
+| Site demora para abrir | O servidor estava dormindo; espere 1 a 2 minutos |
+| Login funciona, mas a mesa não atualiza ao vivo | Recarregue a página; se continuar, confira os logs do serviço no Render |
+| Backup pulado | Segredos `BACKUP_BANCO_URL` / `BACKUP_SENHA` não cadastrados |
+
+## Hipóteses descartadas
+
+| Opção | Por que não |
+| --- | --- |
+| Oracle Cloud Always Free | No Brasil, o cadastro só aceita CNPJ |
+| Banco gratuito do Render | Expira em 30 dias e é apagado depois de 14 dias de carência |
+| Google Cloud e2-micro | 1 GB de RAM para Java + banco, só em regiões dos EUA, e IP fixo cobrado à parte |
+| PC próprio + Cloudflare Tunnel | Endereço muda a cada início no modo gratuito, e o site só fica no ar com o PC ligado |

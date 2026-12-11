@@ -1,0 +1,20 @@
+# Perfil de produção no Render (servidor) + Neon (banco). Ativado por SPRING_PROFILES_ACTIVE=render.
+# DB_URL, DB_USER e DB_PASSWORD vêm das variáveis de ambiente do Render (docs/deploy.md).
+server:
+  # O Render informa a porta pela variável PORT.
+  port: ${PORT:8080}
+  servlet:
+    session:
+      cookie:
+        secure: true
+
+spring:
+  datasource:
+    hikari:
+      # O plano gratuito do Neon tem poucas conexões e desliga o banco quando fica ocioso.
+      # Pool pequeno e conexões ociosas fechadas depois de 1 minuto deixam o banco dormir.
+      maximum-pool-size: 5
+      minimum-idle: 0
+      idle-timeout: 60000
+      # O banco do Neon pode levar alguns segundos para acordar.
+      connection-timeout: 30000

@@ -53,19 +53,15 @@ jobs:
           npm run lint
           npm run build
 
-  imagens:
-    # Garante que as imagens de produção continuam compilando (não publica nada).
+  imagem:
+    # Garante que a imagem de produção (front + back numa imagem só) continua compilando.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Imagem do back-end
-        run: docker build -t grimorium-backend backend
-      - name: Imagem do front-end (Caddy)
+      - name: Imagem de produção
+        run: docker build -t grimorium .
+      - name: Front embutido no JAR
         run: |
-          docker build -t grimorium-web frontend
-          docker run --rm -e DOMINIO=exemplo.local -e EMAIL_ACME=teste@exemplo.local \
-            grimorium-web caddy validate --config /etc/caddy/Caddyfile
-      - name: Compose de produção
-        run: |
-          printf 'DOMINIO=exemplo.local\nEMAIL_ACME=a@b.c\nDB_PASSWORD=x\n' > deploy/.env
-          docker compose -f deploy/compose.prod.yaml --env-file deploy/.env config --quiet
+          id=$(docker create grimorium)
+          docker cp "$id:/app/app.jar" app.jar
+          unzip -l app.jar | grep -q 'BOOT-INF/classes/static/index.html'

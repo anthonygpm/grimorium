@@ -18,6 +18,3 @@ dist/
 .vscode/
 .DS_Store
 
-# Produção
-deploy/.env
-deploy/backups/
