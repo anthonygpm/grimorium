@@ -42,7 +42,10 @@ public class SecurityConfig {
                                 "/api/auth/cadastro", "/api/auth/login", "/api/auth/provedores",
                                 "/oauth2/**", "/login/oauth2/**")
                         .permitAll()
-                        .anyRequest().authenticated())
+                        // API e tempo real exigem login; o resto é o front (HTML, JS, CSS), servido pelo
+                        // próprio Spring em produção, e precisa abrir antes do login.
+                        .requestMatchers("/api/**", "/ws", "/ws/**", "/actuator/**").authenticated()
+                        .anyRequest().permitAll())
                 // A API responde 401 em vez de redirecionar para uma página de login.
                 .exceptionHandling(erros -> erros.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .securityContext(contexto -> contexto.securityContextRepository(securityContextRepository))

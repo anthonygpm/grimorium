@@ -53,4 +53,15 @@ class StatusIntegrationTest {
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.body()).contains("/api/status");
     }
+
+    @Test
+    void frontAbreSemLoginMasAApiContinuaProtegida() throws Exception {
+        // Em produção o Spring serve o front (src/main/resources/static); nos testes há um index.html de exemplo.
+        var paginaInicial = get("/");
+
+        assertThat(paginaInicial.statusCode()).isEqualTo(200);
+        assertThat(paginaInicial.body()).contains("Grimorium");
+        assertThat(get("/api/mesas").statusCode()).isEqualTo(401);
+        assertThat(get("/ws").statusCode()).isEqualTo(401);
+    }
 }

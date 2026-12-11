@@ -1,0 +1,23 @@
+# Blueprint do Render: Dashboard → New → Blueprint → este repositório.
+# Passo a passo em docs/deploy.md.
+services:
+  - type: web
+    name: grimorium
+    runtime: docker
+    plan: free
+    region: virginia
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    # Só publica depois que o CI do commit passa (testes do back e do front).
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: render
+      # Preenchidos no painel do Render com os dados do Neon (não ficam no repositório).
+      - key: DB_URL
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

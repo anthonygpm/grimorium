@@ -1,0 +1,48 @@
+name: Backup do banco
+
+# Backup diário do banco de produção (Neon), guardado por 7 dias como artefato do GitHub.
+# O repositório é público: o arquivo é CRIPTOGRAFADO antes de subir, senão qualquer pessoa
+# poderia baixar e-mails e hashes de senha. Restauração em docs/deploy.md.
+on:
+  schedule:
+    - cron: "17 6 * * *"   # 03:17 em Brasília
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    env:
+      BANCO_URL: ${{ secrets.BACKUP_BANCO_URL }}
+      SENHA: ${{ secrets.BACKUP_SENHA }}
+    steps:
+      - name: Verificar segredos
+        id: segredos
+        run: |
+          if [ -z "$BANCO_URL" ] || [ -z "$SENHA" ]; then
+            echo "Segredos de backup ainda não cadastrados; backup pulado."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Exportar e criptografar
+        if: steps.segredos.outputs.ok == 'true'
+        run: |
+          set -euo pipefail
+          arquivo="grimorium-$(date -u +%Y-%m-%d).sql.gz.gpg"
+          # pg_dump da mesma versão do banco do Neon (PostgreSQL 18), rodando em container.
+          # O pg_dump recusa servidor mais novo que ele: se o Neon subir de versão, suba aqui também.
+          docker run --rm -e BANCO_URL postgres:18 sh -c 'pg_dump --no-owner --no-privileges "$BANCO_URL"' \
+            | gzip \
+            | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$SENHA" -o "$arquivo"
+          test -s "$arquivo"
+          echo "ARQUIVO=$arquivo" >> "$GITHUB_ENV"
+
+      - name: Guardar por 7 dias
+        if: steps.segredos.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARQUIVO }}
+          path: ${{ env.ARQUIVO }}
+          retention-days: 7
+          if-no-files-found: error
