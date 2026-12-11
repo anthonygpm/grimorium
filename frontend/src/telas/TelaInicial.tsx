@@ -12,6 +12,7 @@ import {
   Select,
   SimpleGrid,
   Stack,
+  Tabs,
   Text,
   TextInput,
   Title,
@@ -20,8 +21,9 @@ import { useForm } from '@mantine/form'
 import { useDisclosure } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 
-import { api, ErroApi, rotuloSistema, type MesaResumo, type Usuario } from '../api.ts'
+import { api, ErroApi, rotuloSistema, type MesaResumo, type SistemaResumo, type Usuario } from '../api.ts'
 import { TelaMesa } from './TelaMesa.tsx'
+import { TelaSistemas } from './TelaSistemas.tsx'
 
 interface Props {
   usuario: Usuario
@@ -31,11 +33,6 @@ interface Props {
   aoSair: () => void
 }
 
-const OPCOES_SISTEMA = [
-  { value: 'dnd5e', label: 'D&D 5e' },
-  { value: 'ordem-paranormal', label: 'Ordem Paranormal' },
-]
-
 export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroConvite, aoSair }: Props) {
   const [mesas, setMesas] = useState<MesaResumo[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -44,6 +41,30 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
   const [avisoMesa, setAvisoMesa] = useState<string | null>(null)
   const [saindo, setSaindo] = useState(false)
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
+  const [aba, setAba] = useState<string | null>('mesas')
+  const [sistemas, setSistemas] = useState<SistemaResumo[]>([])
+
+  // Nomes dos sistemas para os cartões das mesas e a lista ao criar mesa.
+  // Recarrega ao voltar para "Minhas mesas", caso um sistema tenha sido importado ou arquivado.
+  useEffect(() => {
+    if (aba !== 'mesas' || mesaSelecionadaId !== null) {
+      return
+    }
+    let ativo = true
+    api
+      .sistemas()
+      .then((lista) => {
+        if (ativo) {
+          setSistemas(lista)
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      ativo = false
+    }
+  }, [aba, mesaSelecionadaId])
+
+  const nomeDoSistema = (slug: string) => sistemas.find((s) => s.id === slug)?.nome ?? rotuloSistema(slug)
 
   useEffect(() => {
     if (mesaInicialId) {
@@ -115,84 +136,98 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
           </Button>
         </Group>
 
-        <Group justify="space-between" align="center">
-          <Title order={2}>Minhas mesas</Title>
-          <Button onClick={abrirModal}>Nova mesa</Button>
-        </Group>
+        <Tabs value={aba} onChange={setAba}>
+          <Tabs.List>
+            <Tabs.Tab value="mesas">Minhas mesas</Tabs.Tab>
+            <Tabs.Tab value="sistemas">Sistemas</Tabs.Tab>
+          </Tabs.List>
+        </Tabs>
 
-        {avisoMesa && (
-          <Alert
-            color="yellow"
-            title="Você saiu da mesa"
-            withCloseButton
-            onClose={() => setAvisoMesa(null)}
-          >
-            {avisoMesa}
-          </Alert>
-        )}
+        {aba === 'sistemas' && <TelaSistemas />}
 
-        {erroConvite && (
-          <Alert
-            color="red"
-            title="Não foi possível entrar pelo convite"
-            withCloseButton
-            onClose={aoLimparErroConvite}
-          >
-            {erroConvite}
-          </Alert>
-        )}
+        {aba === 'mesas' && (
+          <>
+            <Group justify="space-between" align="center">
+              <Title order={2}>Minhas mesas</Title>
+              <Button onClick={abrirModal}>Nova mesa</Button>
+            </Group>
 
-        {carregando && (
-          <Center py="xl">
-            <Loader />
-          </Center>
-        )}
+            {avisoMesa && (
+              <Alert
+                color="yellow"
+                title="Você saiu da mesa"
+                withCloseButton
+                onClose={() => setAvisoMesa(null)}
+              >
+                {avisoMesa}
+              </Alert>
+            )}
 
-        {erroLista && (
-          <Alert color="red" title="Erro ao carregar mesas">
-            {erroLista}
-          </Alert>
-        )}
+            {erroConvite && (
+              <Alert
+                color="red"
+                title="Não foi possível entrar pelo convite"
+                withCloseButton
+                onClose={aoLimparErroConvite}
+              >
+                {erroConvite}
+              </Alert>
+            )}
 
-        {!carregando && !erroLista && mesas.length === 0 && (
-          <Paper withBorder p="xl" ta="center">
-            <Stack gap="sm" align="center">
-              <Text fw={500}>Você ainda não participa de nenhuma mesa.</Text>
-              <Text c="dimmed" size="sm">
-                Crie uma mesa para mestrar ou aguarde um link de convite.
-              </Text>
-              <Button onClick={abrirModal}>Criar primeira mesa</Button>
-            </Stack>
-          </Paper>
-        )}
+            {carregando && (
+              <Center py="xl">
+                <Loader />
+              </Center>
+            )}
 
-        {!carregando && !erroLista && mesas.length > 0 && (
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-            {mesas.map((mesa) => (
-              <Card key={mesa.id} withBorder shadow="sm" padding="lg">
-                <Stack gap="sm" justify="space-between" h="100%">
-                  <div>
-                    <Group justify="space-between" align="flex-start" wrap="nowrap">
-                      <Title order={4}>{mesa.nome}</Title>
-                      <Badge color={mesa.papel === 'MESTRE' ? 'violet' : 'blue'} variant="light">
-                        {mesa.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                      </Badge>
-                    </Group>
-                    <Text c="dimmed" size="sm" mt={4}>
-                      {rotuloSistema(mesa.sistema)}
-                    </Text>
-                  </div>
-                  <Button variant="light" fullWidth onClick={() => setMesaSelecionadaId(mesa.id)}>
-                    Abrir mesa
-                  </Button>
+            {erroLista && (
+              <Alert color="red" title="Erro ao carregar mesas">
+                {erroLista}
+              </Alert>
+            )}
+
+            {!carregando && !erroLista && mesas.length === 0 && (
+              <Paper withBorder p="xl" ta="center">
+                <Stack gap="sm" align="center">
+                  <Text fw={500}>Você ainda não participa de nenhuma mesa.</Text>
+                  <Text c="dimmed" size="sm">
+                    Crie uma mesa para mestrar ou aguarde um link de convite.
+                  </Text>
+                  <Button onClick={abrirModal}>Criar primeira mesa</Button>
                 </Stack>
-              </Card>
-            ))}
-          </SimpleGrid>
+              </Paper>
+            )}
+
+            {!carregando && !erroLista && mesas.length > 0 && (
+              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                {mesas.map((mesa) => (
+                  <Card key={mesa.id} withBorder shadow="sm" padding="lg">
+                    <Stack gap="sm" justify="space-between" h="100%">
+                      <div>
+                        <Group justify="space-between" align="flex-start" wrap="nowrap">
+                          <Title order={4}>{mesa.nome}</Title>
+                          <Badge color={mesa.papel === 'MESTRE' ? 'violet' : 'blue'} variant="light">
+                            {mesa.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
+                          </Badge>
+                        </Group>
+                        <Text c="dimmed" size="sm" mt={4}>
+                          {nomeDoSistema(mesa.sistema)}
+                        </Text>
+                      </div>
+                      <Button variant="light" fullWidth onClick={() => setMesaSelecionadaId(mesa.id)}>
+                        Abrir mesa
+                      </Button>
+                    </Stack>
+                  </Card>
+                ))}
+              </SimpleGrid>
+            )}
+          </>
         )}
       </Stack>
 
       <ModalCriarMesa
+        sistemas={sistemas}
         aberta={modalAberta}
         aoFechar={fecharModal}
         aoCriar={(nova) => {
@@ -215,12 +250,15 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
 }
 
 interface ModalProps {
+  sistemas: SistemaResumo[]
   aberta: boolean
   aoFechar: () => void
   aoCriar: (mesa: Awaited<ReturnType<typeof api.criarMesa>>) => void
 }
 
-function ModalCriarMesa({ aberta, aoFechar, aoCriar }: ModalProps) {
+function ModalCriarMesa({ sistemas, aberta, aoFechar, aoCriar }: ModalProps) {
+  // Sistemas arquivados não aparecem para mesa nova.
+  const opcoes = sistemas.filter((s) => !s.arquivado).map((s) => ({ value: s.id, label: s.nome }))
   const [erro, setErro] = useState<string | null>(null)
   const [enviando, setEnviando] = useState(false)
 
@@ -268,7 +306,8 @@ function ModalCriarMesa({ aberta, aoFechar, aoCriar }: ModalProps) {
           />
           <Select
             label="Sistema"
-            data={OPCOES_SISTEMA}
+            data={opcoes}
+            description="Para usar outro sistema, importe na aba Sistemas."
             allowDeselect={false}
             {...form.getInputProps('sistema')}
           />

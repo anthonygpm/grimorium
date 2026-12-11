@@ -45,8 +45,12 @@ public class MesaService {
         Usuario criador = usuarios.findById(usuarioId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Usuário não encontrado."));
 
-        if (!sistemas.existe(pedido.sistema())) {
-            throw new RequisicaoInvalidaException("sistema", "Sistema \"" + pedido.sistema() + "\" não encontrado.");
+        var sistema = sistemas.buscar(pedido.sistema())
+                .orElseThrow(() -> new RequisicaoInvalidaException("sistema",
+                        "Sistema \"" + pedido.sistema() + "\" não encontrado."));
+        if (sistema.isArquivado()) {
+            throw new RequisicaoInvalidaException("sistema",
+                    "O sistema \"" + sistema.getNome() + "\" está arquivado e não pode ser usado em mesa nova.");
         }
         Mesa mesa = mesas.save(new Mesa(pedido.nome().trim(), pedido.sistema()));
         Participacao mestre = participacoes.save(new Participacao(mesa, criador, Papel.MESTRE));

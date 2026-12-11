@@ -38,6 +38,9 @@ public class Sistema {
     @Column(name = "autor_id")
     private UUID autorId;
 
+    @Column(nullable = false)
+    private boolean arquivado;
+
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
@@ -61,6 +64,25 @@ public class Sistema {
         this.versao = definicao.versao();
         this.definicao = definicaoJson;
         this.atualizadoEm = Instant.now();
+    }
+
+    /** Some da lista ao criar mesa; as mesas que já usam o sistema continuam normais. */
+    public void definirArquivado(boolean arquivado) {
+        this.arquivado = arquivado;
+        this.atualizadoEm = Instant.now();
+    }
+
+    /** Veio junto com a aplicação (ex.: D&D 5e): ninguém altera pelo site. */
+    public boolean ehEmbutido() {
+        return autorId == null;
+    }
+
+    public boolean importadoPor(UUID usuarioId) {
+        return autorId != null && autorId.equals(usuarioId);
+    }
+
+    public boolean isArquivado() {
+        return arquivado;
     }
 
     public UUID getId() {
