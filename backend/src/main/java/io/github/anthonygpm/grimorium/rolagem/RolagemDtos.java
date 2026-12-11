@@ -7,6 +7,7 @@ import java.util.UUID;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
@@ -40,6 +41,32 @@ public final class RolagemDtos {
         }
     }
 
+    public record RegistrarRolagemTtsRequest(
+            UUID fichaId,
+            @Size(max = 64) String chave,
+            @Size(max = 64) String expressao,
+            ModoRolagem modo,
+            @Min(-10_000) @Max(10_000) Integer bonusExtra,
+            @NotEmpty @Size(max = 100) List<@NotNull Integer> valoresDados,
+            @Size(max = 80) String rotulo,
+            Boolean momentoEspecial,
+            Boolean secreta) {
+
+        boolean ehSecreta() {
+            return Boolean.TRUE.equals(secreta);
+        }
+
+        boolean ehMomentoEspecial() {
+            return Boolean.TRUE.equals(momentoEspecial);
+        }
+    }
+
+    public record AtualizarRolagemRequest(
+            @Size(max = 80) String rotulo,
+            Boolean momentoEspecial,
+            @Size(max = 100) List<@NotNull Integer> valoresDados) {
+    }
+
     public record RolagemResponse(
             UUID id,
             UUID mesaId,
@@ -55,6 +82,7 @@ public final class RolagemDtos {
             int modificador,
             int total,
             boolean secreta,
+            boolean momentoEspecial,
             Instant criadoEm) {
     }
 }

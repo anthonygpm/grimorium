@@ -41,7 +41,117 @@ public class MotorDeRolagem {
     private record TermoDado(int sinal, int quantidade, int lados) {
     }
 
+    private record ExpressaoParseada(List<TermoDado> termosDados, int modificador, int totalDados, ModoRolagem modo) {
+    }
+
     public ResultadoRolagem rolarExpressao(String expressaoBruta, ModoRolagem modoInformado) {
+        ExpressaoParseada parseada = parsear(expressaoBruta, modoInformado);
+        List<GrupoDadosRolados> grupos = new ArrayList<>();
+        long somaTotal = parseada.modificador();
+
+        for (TermoDado termo : parseada.termosDados()) {
+            if (parseada.modo() != ModoRolagem.NORMAL) {
+                int primeiro = gerador.rolarDado(termo.lados());
+                int segundo = gerador.rolarDado(termo.lados());
+                int escolhido = parseada.modo() == ModoRolagem.VANTAGEM
+                        ? Math.max(primeiro, segundo)
+                        : Math.min(primeiro, segundo);
+                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.of(primeiro, segundo), List.of(escolhido)));
+                somaTotal += (long) termo.sinal() * escolhido;
+            } else {
+                List<Integer> valores = new ArrayList<>(termo.quantidade());
+                for (int i = 0; i < termo.quantidade(); i++) {
+                    int valor = gerador.rolarDado(termo.lados());
+                    valores.add(valor);
+                    somaTotal += (long) termo.sinal() * valor;
+                }
+                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.copyOf(valores), List.copyOf(valores)));
+            }
+        }
+
+        return new ResultadoRolagem(
+                formatarExpressao(parseada.termosDados(), parseada.modificador()),
+                parseada.modo(),
+                List.copyOf(grupos),
+                parseada.modificador(),
+                Math.toIntExact(somaTotal));
+    }
+
+    public ResultadoRolagem registrarValoresManuais(String expressaoBruta,
+                                                    ModoRolagem modoInformado,
+                                                    List<Integer> valoresInformados) {
+        ExpressaoParseada parseada = parsear(expressaoBruta, modoInformado);
+        if (valoresInformados == null || valoresInformados.isEmpty()) {
+            throw new RequisicaoInvalidaException("valoresDados", "Informe os valores obtidos nos dados.");
+        }
+
+        int esperado = parseada.modo() != ModoRolagem.NORMAL ? 2 : parseada.totalDados();
+        if (valoresInformados.size() != esperado) {
+            throw new RequisicaoInvalidaException("valoresDados",
+                    "São necessários exatamente " + esperado + " valores para esta rolagem.");
+        }
+
+        List<GrupoDadosRolados> grupos = new ArrayList<>();
+        long somaTotal = parseada.modificador();
+        int idx = 0;
+
+        for (TermoDado termo : parseada.termosDados()) {
+            if (parseada.modo() != ModoRolagem.NORMAL) {
+                int primeiro = validarValorDado(valoresInformados.get(idx++), termo.lados());
+                int segundo = validarValorDado(valoresInformados.get(idx++), termo.lados());
+                int escolhido = parseada.modo() == ModoRolagem.VANTAGEM
+                        ? Math.max(primeiro, segundo)
+                        : Math.min(primeiro, segundo);
+                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.of(primeiro, segundo), List.of(escolhido)));
+                somaTotal += (long) termo.sinal() * escolhido;
+            } else {
+                List<Integer> valores = new ArrayList<>(termo.quantidade());
+                for (int i = 0; i < termo.quantidade(); i++) {
+                    int valor = validarValorDado(valoresInformados.get(idx++), termo.lados());
+                    valores.add(valor);
+                    somaTotal += (long) termo.sinal() * valor;
+                }
+                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.copyOf(valores), List.copyOf(valores)));
+            }
+        }
+
+        return new ResultadoRolagem(
+                formatarExpressao(parseada.termosDados(), parseada.modificador()),
+                parseada.modo(),
+                List.copyOf(grupos),
+                parseada.modificador(),
+                Math.toIntExact(somaTotal));
+    }
+
+    public ResultadoRolagem rolarD20ComModificador(int modificador, ModoRolagem modoInformado) {
+        return rolarExpressao(expressaoD20(modificador), modoInformado);
+    }
+
+    public ResultadoRolagem registrarD20Manual(int modificador,
+                                                 ModoRolagem modoInformado,
+                                                 List<Integer> valoresInformados) {
+        return registrarValoresManuais(expressaoD20(modificador), modoInformado, valoresInformados);
+    }
+
+    private static String expressaoD20(int modificador) {
+        if (Math.abs(modificador) > MAX_MODIFICADOR) {
+            throw new RequisicaoInvalidaException("bonusExtra",
+                    "Modificador total deve ficar entre -" + MAX_MODIFICADOR + " e +" + MAX_MODIFICADOR + ".");
+        }
+        return modificador == 0
+                ? "1d20"
+                : modificador > 0 ? "1d20+" + modificador : "1d20" + modificador;
+    }
+
+    private static int validarValorDado(Integer valor, int lados) {
+        if (valor == null || valor < 1 || valor > lados) {
+            throw new RequisicaoInvalidaException("valoresDados",
+                    "Valor " + valor + " fora do intervalo do d" + lados + " (1 a " + lados + ").");
+        }
+        return valor;
+    }
+
+    private ExpressaoParseada parsear(String expressaoBruta, ModoRolagem modoInformado) {
         ModoRolagem modo = modoInformado == null ? ModoRolagem.NORMAL : modoInformado;
         if (expressaoBruta == null || expressaoBruta.isBlank()) {
             throw new RequisicaoInvalidaException("expressao", "Informe uma expressão de dados (ex.: 1d20+5).");
@@ -112,47 +222,7 @@ public class MotorDeRolagem {
             }
         }
 
-        List<GrupoDadosRolados> grupos = new ArrayList<>();
-        long somaTotal = somaModificador;
-
-        for (TermoDado termo : termosDados) {
-            if (modo != ModoRolagem.NORMAL) {
-                int primeiro = gerador.rolarDado(termo.lados());
-                int segundo = gerador.rolarDado(termo.lados());
-                int escolhido = modo == ModoRolagem.VANTAGEM
-                        ? Math.max(primeiro, segundo)
-                        : Math.min(primeiro, segundo);
-                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.of(primeiro, segundo), List.of(escolhido)));
-                somaTotal += (long) termo.sinal() * escolhido;
-            } else {
-                List<Integer> valores = new ArrayList<>(termo.quantidade());
-                for (int i = 0; i < termo.quantidade(); i++) {
-                    int valor = gerador.rolarDado(termo.lados());
-                    valores.add(valor);
-                    somaTotal += (long) termo.sinal() * valor;
-                }
-                grupos.add(new GrupoDadosRolados(termo.lados(), termo.sinal(), List.copyOf(valores), List.copyOf(valores)));
-            }
-        }
-
-        int modificador = (int) somaModificador;
-        return new ResultadoRolagem(
-                formatarExpressao(termosDados, modificador),
-                modo,
-                List.copyOf(grupos),
-                modificador,
-                Math.toIntExact(somaTotal));
-    }
-
-    public ResultadoRolagem rolarD20ComModificador(int modificador, ModoRolagem modoInformado) {
-        if (Math.abs(modificador) > MAX_MODIFICADOR) {
-            throw new RequisicaoInvalidaException("bonusExtra",
-                    "Modificador total deve ficar entre -" + MAX_MODIFICADOR + " e +" + MAX_MODIFICADOR + ".");
-        }
-        String expressao = modificador == 0
-                ? "1d20"
-                : modificador > 0 ? "1d20+" + modificador : "1d20" + modificador;
-        return rolarExpressao(expressao, modoInformado);
+        return new ExpressaoParseada(termosDados, (int) somaModificador, totalDados, modo);
     }
 
     private static int parseIntSeguro(String texto, String campo) {

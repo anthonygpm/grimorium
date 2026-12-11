@@ -127,6 +127,21 @@ class RolagemIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> put(SessaoHttp sessao, String caminho, String json) throws Exception {
+        return sessao.cliente().send(
+                HttpRequest.newBuilder(uri(caminho))
+                        .header("Content-Type", "application/json")
+                        .PUT(HttpRequest.BodyPublishers.ofString(json))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> delete(SessaoHttp sessao, String caminho) throws Exception {
+        return sessao.cliente().send(
+                HttpRequest.newBuilder(uri(caminho)).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
     private UUID criarMesa(SessaoHttp mestre, String nome) throws Exception {
         var resp = post(mestre, "/api/mesas", """
                 {"nome": "%s", "sistema": "dnd5e"}""".formatted(nome));
@@ -386,5 +401,130 @@ class RolagemIntegrationTest {
 
         JsonNode historico = jsonMapper.readTree(get(mestre, "/api/mesas/" + mesaId + "/rolagens").body());
         assertThat(historico).isEmpty();
+    }
+
+    @Test
+    void registrarRolagemTtsPorCampoEExpressaoERecusarValorForaDoDado() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        UUID mesaId = criarMesa(mestre, "Mesa TTS");
+        adicionarJogador(mesaId, jogador.usuarioId());
+
+        String fichaJogador = criarEstado(jogador, mesaId, "Thordin");
+
+        String topico = PublicadorDaMesa.topicoDaMesa(mesaId);
+        BlockingQueue<String> evMestre = new LinkedBlockingQueue<>();
+        StompSession wsMestre = conectarStomp(mestre);
+        wsMestre.subscribe(topico, coletor(evMestre));
+        aguardarAssinaturas(topico, 1);
+
+        String urlTts = "/api/mesas/" + mesaId + "/rolagens/tts";
+
+        // Jogador registra rolagem de campo do TTS (atletismo +6, dado=15 => total 21) com momento especial
+        var respCampo = post(jogador, urlTts, """
+                {
+                  "fichaId": "%s",
+                  "chave": "atletismo",
+                  "valoresDados": [15],
+                  "momentoEspecial": true
+                }""".formatted(fichaJogador));
+        assertThat(respCampo.statusCode()).isEqualTo(201);
+        JsonNode ttsCampo = jsonMapper.readTree(respCampo.body());
+        assertThat(ttsCampo.get("origem").asString()).isEqualTo("TTS");
+        assertThat(ttsCampo.get("chaveCampo").asString()).isEqualTo("atletismo");
+        assertThat(ttsCampo.get("modificador").asInt()).isEqualTo(6);
+        assertThat(ttsCampo.get("total").asInt()).isEqualTo(21);
+        assertThat(ttsCampo.get("momentoEspecial").asBoolean()).isTrue();
+
+        JsonNode msgCampo = jsonMapper.readTree(evMestre.poll(3, TimeUnit.SECONDS));
+        assertThat(msgCampo.get("tipo").asString()).isEqualTo(PublicadorDeRolagem.EVENTO_NOVA_ROLAGEM);
+        assertThat(msgCampo.get("dados").get("origem").asString()).isEqualTo("TTS");
+        assertThat(msgCampo.get("dados").get("momentoEspecial").asBoolean()).isTrue();
+
+        // Expressão manual 2d6+3 com dados [4, 6] => total 13
+        var respExpr = post(jogador, urlTts, """
+                {
+                  "expressao": "2d6+3",
+                  "valoresDados": [4, 6],
+                  "rotulo": "Dano no TTS"
+                }""");
+        assertThat(respExpr.statusCode()).isEqualTo(201);
+        JsonNode ttsExpr = jsonMapper.readTree(respExpr.body());
+        assertThat(ttsExpr.get("origem").asString()).isEqualTo("TTS");
+        assertThat(ttsExpr.get("total").asInt()).isEqualTo(13);
+        assertThat(ttsExpr.get("momentoEspecial").asBoolean()).isFalse();
+        evMestre.poll(3, TimeUnit.SECONDS);
+
+        // Valor fora do dado (25 num d20) deve ser recusado com 400
+        assertThat(post(jogador, urlTts, """
+                {"expressao": "1d20", "valoresDados": [25]}""").statusCode())
+                .isEqualTo(400);
+        assertThat(post(jogador, urlTts, """
+                {"fichaId": "%s", "chave": "atletismo", "valoresDados": [25]}""".formatted(fichaJogador)).statusCode())
+                .isEqualTo(400);
+    }
+
+    @Test
+    void mestrePodeEditarERemoverRolagemEJogadorRecebe403() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        SessaoHttp jogador = cadastrarELogar("Jogador");
+        SessaoHttp estranho = cadastrarELogar("Estranho");
+        UUID mesaId = criarMesa(mestre, "Edição TTS");
+        adicionarJogador(mesaId, jogador.usuarioId());
+
+        String urlBase = "/api/mesas/" + mesaId + "/rolagens";
+
+        var ttsResp = post(jogador, urlBase + "/tts", """
+                {"expressao": "1d20+4", "valoresDados": [10], "rotulo": "Iniciativa"}""");
+        assertThat(ttsResp.statusCode()).isEqualTo(201);
+        String ttsId = jsonMapper.readTree(ttsResp.body()).get("id").asString();
+
+        var siteResp = post(jogador, urlBase, """
+                {"expressao": "1d20+2", "rotulo": "Rolagem do site"}""");
+        assertThat(siteResp.statusCode()).isEqualTo(201);
+        String siteId = jsonMapper.readTree(siteResp.body()).get("id").asString();
+
+        String topico = PublicadorDaMesa.topicoDaMesa(mesaId);
+        BlockingQueue<String> evJogador = new LinkedBlockingQueue<>();
+        StompSession wsJogador = conectarStomp(jogador);
+        wsJogador.subscribe(topico, coletor(evJogador));
+        aguardarAssinaturas(topico, 1);
+
+        // Jogador não pode editar nem remover (403); estranho recebe 404
+        assertThat(put(jogador, urlBase + "/" + ttsId, """
+                {"rotulo": "Alterado"}""").statusCode()).isEqualTo(403);
+        assertThat(delete(jogador, urlBase + "/" + ttsId).statusCode()).isEqualTo(403);
+        assertThat(put(estranho, urlBase + "/" + ttsId, """
+                {"rotulo": "Invasão"}""").statusCode()).isEqualTo(404);
+        assertThat(delete(estranho, urlBase + "/" + ttsId).statusCode()).isEqualTo(404);
+
+        // Não pode editar com valor fora do dado (400) nem alterar dados de rolagem do SITE (400)
+        assertThat(put(mestre, urlBase + "/" + ttsId, """
+                {"valoresDados": [25]}""").statusCode()).isEqualTo(400);
+        assertThat(put(mestre, urlBase + "/" + siteId, """
+                {"valoresDados": [18]}""").statusCode()).isEqualTo(400);
+
+        // Mestre edita valores, rótulo e momento especial da rolagem do TTS => total recalculado (20 + 4 = 24)
+        var editResp = put(mestre, urlBase + "/" + ttsId, """
+                {"rotulo": "Crítico no TTS", "momentoEspecial": true, "valoresDados": [20]}""");
+        assertThat(editResp.statusCode()).isEqualTo(200);
+        JsonNode editada = jsonMapper.readTree(editResp.body());
+        assertThat(editada.get("rotulo").asString()).isEqualTo("Crítico no TTS");
+        assertThat(editada.get("momentoEspecial").asBoolean()).isTrue();
+        assertThat(editada.get("total").asInt()).isEqualTo(24);
+
+        JsonNode msgAtualizada = jsonMapper.readTree(evJogador.poll(3, TimeUnit.SECONDS));
+        assertThat(msgAtualizada.get("tipo").asString()).isEqualTo(PublicadorDeRolagem.EVENTO_ROLAGEM_ATUALIZADA);
+        assertThat(msgAtualizada.get("dados").get("total").asInt()).isEqualTo(24);
+
+        // Mestre remove a rolagem do TTS
+        assertThat(delete(mestre, urlBase + "/" + ttsId).statusCode()).isEqualTo(204);
+        JsonNode msgRemovida = jsonMapper.readTree(evJogador.poll(3, TimeUnit.SECONDS));
+        assertThat(msgRemovida.get("tipo").asString()).isEqualTo(PublicadorDeRolagem.EVENTO_ROLAGEM_REMOVIDA);
+        assertThat(msgRemovida.get("dados").get("id").asString()).isEqualTo(ttsId);
+
+        JsonNode historico = jsonMapper.readTree(get(mestre, urlBase).body());
+        assertThat(historico).hasSize(1);
+        assertThat(historico.get(0).get("id").asString()).isEqualTo(siteId);
     }
 }
