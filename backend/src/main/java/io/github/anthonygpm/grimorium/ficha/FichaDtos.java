@@ -31,6 +31,10 @@ public final class FichaDtos {
             @NotNull Map<String, Object> valoresBase) {
     }
 
+    /** Valores base para pré-visualizar o cálculo, sem salvar. */
+    public record PreVisualizarRequest(Map<String, Object> valoresBase) {
+    }
+
     /**
      * @param valoresBase o que foi escolhido para a ficha (só os campos informados)
      * @param calculados todos os valores da ficha, já com as fórmulas do sistema aplicadas

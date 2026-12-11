@@ -223,4 +223,33 @@ class FichaIntegrationTest {
 
         assertThat(enviar(mestre, "GET", "/api/mesas/" + mesa2 + "/fichas/" + ficha, null).statusCode()).isEqualTo(404);
     }
+
+    @Test
+    void preVisualizarCalculaSemSalvar() throws Exception {
+        var mestre = entrar("Mestre");
+        UUID mesaId = criarMesa(mestre);
+
+        var resposta = enviar(mestre, "POST", "/api/mesas/" + mesaId + "/fichas/pre-visualizar",
+                "{\"valoresBase\": " + GUERREIRO + "}");
+
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        assertThat(corpo(resposta).get("atletismo").asInt()).isEqualTo(6);
+        assertThat(corpo(resposta).get("pv_max").asInt()).isEqualTo(44);
+        assertThat(corpo(enviar(mestre, "GET", "/api/mesas/" + mesaId + "/fichas", null))).isEmpty();
+        assertThat(enviar(mestre, "POST", "/api/mesas/" + mesaId + "/fichas/pre-visualizar",
+                "{\"valoresBase\": {\"forca\": \"forte\"}}").statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void definicaoDoSistemaParaMontarATela() throws Exception {
+        var jogador = entrar("Jogador");
+
+        var lista = corpo(enviar(jogador, "GET", "/api/sistemas", null));
+        var dnd = corpo(enviar(jogador, "GET", "/api/sistemas/dnd5e", null));
+
+        assertThat(lista.toString()).contains("\"id\":\"dnd5e\"");
+        assertThat(dnd.get("grupos").size()).isEqualTo(5);
+        assertThat(dnd.get("campos").get(0).get("chave").asString()).isEqualTo("nivel");
+        assertThat(enviar(jogador, "GET", "/api/sistemas/nao-existe", null).statusCode()).isEqualTo(404);
+    }
 }
