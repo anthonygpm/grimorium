@@ -1,0 +1,2 @@
+ALTER TABLE rolagens
+    ADD COLUMN momento_especial BOOLEAN NOT NULL DEFAULT FALSE;

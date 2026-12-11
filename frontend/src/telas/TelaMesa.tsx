@@ -72,6 +72,14 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     setRolagens((atuais) => (atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais]))
   }, [])
 
+  const atualizarRolagemNoHistorico = useCallback((atualizada: Rolagem) => {
+    setRolagens((atuais) => atuais.map((item) => (item.id === atualizada.id ? atualizada : item)))
+  }, [])
+
+  const removerRolagemDoHistorico = useCallback((rolagemId: string) => {
+    setRolagens((atuais) => atuais.filter((item) => item.id !== rolagemId))
+  }, [])
+
   const aoReceberEvento = useCallback(
     (evento: EventoDaMesa) => {
       if (evento.tipo === 'ESTADO_FICHA_ATUALIZADO' && evento.dados) {
@@ -86,6 +94,17 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
         adicionarRolagemNoHistorico(evento.dados as Rolagem)
         return
       }
+      if (evento.tipo === 'ROLAGEM_ATUALIZADA' && evento.dados) {
+        atualizarRolagemNoHistorico(evento.dados as Rolagem)
+        return
+      }
+      if (evento.tipo === 'ROLAGEM_REMOVIDA' && evento.dados) {
+        const dados = evento.dados as { id?: string }
+        if (dados.id) {
+          removerRolagemDoHistorico(dados.id)
+        }
+        return
+      }
       if (evento.tipo === 'PARTICIPANTE_REMOVIDO') {
         const dados = evento.dados as { motivo?: string } | null
         const mensagem = dados?.motivo ?? 'Você foi removido desta mesa pelo mestre.'
@@ -96,7 +115,14 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
         }
       }
     },
-    [atualizarEstadoNaLista, adicionarRolagemNoHistorico, aoSerRemovido, aoVoltar],
+    [
+      atualizarEstadoNaLista,
+      adicionarRolagemNoHistorico,
+      atualizarRolagemNoHistorico,
+      removerRolagemDoHistorico,
+      aoSerRemovido,
+      aoVoltar,
+    ],
   )
 
   const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)
@@ -387,6 +413,8 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
               rolagens={rolagens}
               carregando={carregandoRolagens}
               aoRegistrarRolagem={adicionarRolagemNoHistorico}
+              aoAtualizarRolagem={atualizarRolagemNoHistorico}
+              aoRemoverRolagem={removerRolagemDoHistorico}
             />
 
             <Card withBorder shadow="sm" padding="lg">

@@ -82,4 +82,31 @@ class MotorDeRolagemTest {
         assertThatThrownBy(() -> motor.rolarExpressao("1d20+10001", ModoRolagem.NORMAL))
                 .isInstanceOf(RequisicaoInvalidaException.class);
     }
+
+    @Test
+    void registraValoresManuaisEValidaIntervaloDoDado() {
+        var motor = new MotorDeRolagem(lados -> 1);
+
+        var simples = motor.registrarValoresManuais("2d6+3", ModoRolagem.NORMAL, List.of(4, 6));
+        assertThat(simples.expressaoNormalizada()).isEqualTo("2d6+3");
+        assertThat(simples.modificador()).isEqualTo(3);
+        assertThat(simples.total()).isEqualTo(13);
+        assertThat(simples.grupos().getFirst().valores()).containsExactly(4, 6);
+
+        var vantagem = motor.registrarD20Manual(5, ModoRolagem.VANTAGEM, List.of(7, 19));
+        assertThat(vantagem.total()).isEqualTo(24);
+        assertThat(vantagem.grupos().getFirst().escolhidos()).containsExactly(19);
+
+        var desvantagem = motor.registrarD20Manual(-1, ModoRolagem.DESVANTAGEM, List.of(16, 3));
+        assertThat(desvantagem.total()).isEqualTo(2);
+        assertThat(desvantagem.grupos().getFirst().escolhidos()).containsExactly(3);
+
+        // Valor maior que faces do dado (ex.: 25 num d20) ou <= 0 deve ser recusado
+        assertThatThrownBy(() -> motor.registrarValoresManuais("1d20", ModoRolagem.NORMAL, List.of(25)))
+                .isInstanceOf(RequisicaoInvalidaException.class);
+        assertThatThrownBy(() -> motor.registrarValoresManuais("1d20", ModoRolagem.NORMAL, List.of(0)))
+                .isInstanceOf(RequisicaoInvalidaException.class);
+        assertThatThrownBy(() -> motor.registrarValoresManuais("2d6", ModoRolagem.NORMAL, List.of(4)))
+                .isInstanceOf(RequisicaoInvalidaException.class);
+    }
 }

@@ -62,6 +62,9 @@ public class Rolagem {
     @Column(nullable = false)
     private boolean secreta;
 
+    @Column(name = "momento_especial", nullable = false)
+    private boolean momentoEspecial;
+
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
@@ -82,6 +85,24 @@ public class Rolagem {
                    int modificador,
                    int total,
                    boolean secreta) {
+        this(mesaId, autorId, autorNome, fichaId, chaveCampo, rotulo, expressao,
+                modo, origem, dadosRolados, modificador, total, secreta, false);
+    }
+
+    public Rolagem(UUID mesaId,
+                   UUID autorId,
+                   String autorNome,
+                   UUID fichaId,
+                   String chaveCampo,
+                   String rotulo,
+                   String expressao,
+                   ModoRolagem modo,
+                   OrigemRolagem origem,
+                   String dadosRolados,
+                   int modificador,
+                   int total,
+                   boolean secreta,
+                   boolean momentoEspecial) {
         this.id = UUID.randomUUID();
         this.mesaId = mesaId;
         this.autorId = autorId;
@@ -96,7 +117,15 @@ public class Rolagem {
         this.modificador = modificador;
         this.total = total;
         this.secreta = secreta;
+        this.momentoEspecial = momentoEspecial;
         this.criadoEm = Instant.now();
+    }
+
+    public void atualizar(String rotulo, String dadosRolados, int total, boolean momentoEspecial) {
+        this.rotulo = rotulo;
+        this.dadosRolados = dadosRolados;
+        this.total = total;
+        this.momentoEspecial = momentoEspecial;
     }
 
     public UUID getId() {
@@ -153,6 +182,10 @@ public class Rolagem {
 
     public boolean isSecreta() {
         return secreta;
+    }
+
+    public boolean isMomentoEspecial() {
+        return momentoEspecial;
     }
 
     public Instant getCriadoEm() {
