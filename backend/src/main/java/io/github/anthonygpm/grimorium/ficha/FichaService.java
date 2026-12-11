@@ -83,6 +83,17 @@ public class FichaService {
         return resposta(ficha);
     }
 
+    /**
+     * Calcula os valores de uma ficha sem salvar nada: a tela usa isso para mostrar
+     * modificadores e perícias enquanto o jogador edita. O front nunca recalcula regra.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Integer> preVisualizar(UUID mesaId, UUID usuarioId, Map<String, Object> valoresBase) {
+        exigirParticipacao(mesaId, usuarioId);
+        Map<String, Object> valores = validar(mesaId, valoresBase);
+        return avaliador.avaliar(UUID.randomUUID(), calculadora.definicaoDaMesa(mesaId), valores).todos();
+    }
+
     @Transactional(readOnly = true)
     public FichaResponse ver(UUID mesaId, UUID fichaId, UUID usuarioId) {
         Participacao participacao = exigirParticipacao(mesaId, usuarioId);

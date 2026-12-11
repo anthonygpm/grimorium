@@ -25,6 +25,7 @@ import {
   type Rolagem,
 } from '../api.ts'
 import { PainelEstadoFichas } from '../componentes/PainelEstadoFichas.tsx'
+import { PainelFichas } from '../ficha/PainelFichas.tsx'
 import { PainelRolagens } from '../componentes/PainelRolagens.tsx'
 import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
@@ -328,6 +329,14 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
               </Card>
             )}
 
+            <PainelFichas
+              mesaId={mesaId}
+              sistema={mesa.sistema}
+              usuarioId={usuarioId}
+              meuPapel={mesa.meuPapel}
+              participantes={mesa.participantes}
+            />
+
             <PainelEstadoFichas
               mesaId={mesaId}
               usuarioId={usuarioId}
@@ -382,9 +391,6 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
               </Stack>
             </Card>
 
-            <Alert color="violet" variant="light" title="Mesa pronta">
-              Fichas e rolagens em tempo real entram nas próximas entregas.
-            </Alert>
           </>
         )}
       </Stack>

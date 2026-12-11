@@ -139,6 +139,68 @@ export interface RolarCampoPedido {
   secreta?: boolean
 }
 
+// ---------- Sistemas e fichas ----------
+
+export interface GrupoSistema {
+  chave: string
+  rotulo: string
+}
+
+export interface CampoSistema {
+  chave: string
+  rotulo: string
+  tipo: 'inteiro' | 'booleano'
+  padrao: number | boolean | null
+  min: number | null
+  max: number | null
+  grupo: string | null
+}
+
+export interface DerivadoSistema {
+  chave: string
+  rotulo: string
+  formula: string
+  grupo: string | null
+}
+
+export interface RecursoSistema {
+  chave: string
+  rotulo: string
+  maximo: string
+}
+
+/** Definição de um sistema de RPG (docs/formato-sistema.md). */
+export interface DefinicaoSistema {
+  formato: number
+  id: string
+  nome: string
+  versao: string
+  descricao: string | null
+  grupos: GrupoSistema[]
+  campos: CampoSistema[]
+  derivados: DerivadoSistema[]
+  recursos: RecursoSistema[]
+}
+
+export type ValoresBase = Record<string, number | boolean>
+
+export interface Ficha {
+  id: string
+  mesaId: string
+  donoId: string | null
+  nome: string
+  sistema: string
+  valoresBase: ValoresBase
+  calculados: Record<string, number>
+  atualizadoEm: string
+}
+
+export interface SalvarFichaPedido {
+  nome: string
+  donoId?: string | null
+  valoresBase: ValoresBase
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -178,6 +240,21 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 }
 
 export const api = {
+  definicaoSistema: (slug: string) => requisitar<DefinicaoSistema>(`/api/sistemas/${encodeURIComponent(slug)}`),
+  fichasDaMesa: (mesaId: string) => requisitar<Ficha[]>(`/api/mesas/${mesaId}/fichas`),
+  criarFicha: (mesaId: string, pedido: SalvarFichaPedido) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas`, { method: 'POST', body: JSON.stringify(pedido) }),
+  atualizarFicha: (mesaId: string, fichaId: string, pedido: SalvarFichaPedido) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas/${fichaId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ nome: pedido.nome, valoresBase: pedido.valoresBase }),
+    }),
+  preVisualizarFicha: (mesaId: string, valoresBase: ValoresBase, sinal?: AbortSignal) =>
+    requisitar<Record<string, number>>(`/api/mesas/${mesaId}/fichas/pre-visualizar`, {
+      method: 'POST',
+      body: JSON.stringify({ valoresBase }),
+      signal: sinal,
+    }),
   status: () => requisitar<StatusResponse>('/api/status'),
   provedores: () => requisitar<Provedores>('/api/auth/provedores'),
   eu: () => requisitar<Usuario>('/api/auth/eu'),

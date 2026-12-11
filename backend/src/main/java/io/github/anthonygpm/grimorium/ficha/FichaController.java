@@ -1,6 +1,7 @@
 package io.github.anthonygpm.grimorium.ficha;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,7 @@ import io.github.anthonygpm.grimorium.auth.UsuarioPrincipal;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.AtualizarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.FichaResponse;
+import io.github.anthonygpm.grimorium.ficha.FichaDtos.PreVisualizarRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -35,6 +37,12 @@ public class FichaController {
     public FichaResponse criar(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
                                @Valid @RequestBody CriarFichaRequest pedido) {
         return servico.criar(mesaId, principal.getId(), pedido);
+    }
+
+    @PostMapping("/pre-visualizar")
+    public Map<String, Integer> preVisualizar(@AuthenticationPrincipal UsuarioPrincipal principal,
+                                              @PathVariable UUID mesaId, @RequestBody PreVisualizarRequest pedido) {
+        return servico.preVisualizar(mesaId, principal.getId(), pedido.valoresBase());
     }
 
     @GetMapping
