@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import io.github.anthonygpm.grimorium.estado.EstadoInvalidoException;
+import io.github.anthonygpm.grimorium.ficha.ErroDeCalculoException;
+import io.github.anthonygpm.grimorium.ficha.ValorBaseInvalidoException;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoInvalidaException;
 
 /**
@@ -44,6 +46,18 @@ public class TratadorDeErros {
 
     @ExceptionHandler(EstadoInvalidoException.class)
     ProblemDetail estadoInvalido(EstadoInvalidoException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+    }
+
+    @ExceptionHandler(ValorBaseInvalidoException.class)
+    ProblemDetail valorBaseInvalido(ValorBaseInvalidoException e) {
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
+        problema.setProperty("campos", Map.of(e.chave(), e.getMessage()));
+        return problema;
+    }
+
+    @ExceptionHandler(ErroDeCalculoException.class)
+    ProblemDetail erroDeCalculo(ErroDeCalculoException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());
     }
 

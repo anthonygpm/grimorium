@@ -163,10 +163,10 @@ class EncontroIntegrationTest {
     }
 
     private UUID criarEstadoFicha(SessaoHttp sessao, UUID mesaId, String nomePersonagem) throws Exception {
-        var resp = post(sessao, "/api/mesas/" + mesaId + "/estados", """
-                {"nomePersonagem": "%s"}""".formatted(nomePersonagem));
+        var resp = post(sessao, "/api/mesas/" + mesaId + "/fichas", """
+                {"nome": "%s", "valoresBase": {"destreza": 14}}""".formatted(nomePersonagem));
         assertThat(resp.statusCode()).isEqualTo(201);
-        return UUID.fromString(jsonMapper.readTree(resp.body()).get("fichaId").asString());
+        return UUID.fromString(jsonMapper.readTree(resp.body()).get("id").asString());
     }
 
     private StompSession conectarStomp(SessaoHttp sessao) throws Exception {
@@ -231,7 +231,7 @@ class EncontroIntegrationTest {
 
         assertThat(post(mestre, base, "{\"nome\": \"Outro\"}").statusCode()).isEqualTo(409);
 
-        // Adiciona ficha rolando iniciativa (CalculadoraDeFichaFalsa tem iniciativa = +2 -> 1..20 + 2 = [3, 22]).
+        // Adiciona ficha rolando iniciativa (destreza 14 -> iniciativa = +2 -> 1..20 + 2 = [3, 22]).
         var addFichaResp = post(mestre, base + "/combatentes", """
                 {"fichaId": "%s", "rolarIniciativa": true}""".formatted(fichaJogadorId));
         assertThat(addFichaResp.statusCode()).isEqualTo(201);

@@ -136,6 +136,112 @@ export interface AdicionarCombatentePedido {
   manterOrdemManual?: boolean
 }
 
+export type ModoRolagem = 'NORMAL' | 'VANTAGEM' | 'DESVANTAGEM'
+export type OrigemRolagem = 'SITE' | 'TTS'
+
+export interface GrupoDadosRolados {
+  lados: number
+  sinal: number
+  valores: number[]
+  escolhidos: number[]
+}
+
+export interface Rolagem {
+  id: string
+  mesaId: string
+  autorId: string
+  autorNome: string
+  fichaId: string | null
+  chaveCampo: string | null
+  rotulo: string | null
+  expressao: string
+  modo: ModoRolagem
+  origem: OrigemRolagem
+  dadosRolados: GrupoDadosRolados[]
+  modificador: number
+  total: number
+  secreta: boolean
+  criadoEm: string
+}
+
+export interface RolarExpressaoPedido {
+  expressao: string
+  modo?: ModoRolagem
+  rotulo?: string | null
+  secreta?: boolean
+}
+
+export interface RolarCampoPedido {
+  fichaId: string
+  chave: string
+  modo?: ModoRolagem
+  bonusExtra?: number | null
+  rotulo?: string | null
+  secreta?: boolean
+}
+
+// ---------- Sistemas e fichas ----------
+
+export interface GrupoSistema {
+  chave: string
+  rotulo: string
+}
+
+export interface CampoSistema {
+  chave: string
+  rotulo: string
+  tipo: 'inteiro' | 'booleano'
+  padrao: number | boolean | null
+  min: number | null
+  max: number | null
+  grupo: string | null
+}
+
+export interface DerivadoSistema {
+  chave: string
+  rotulo: string
+  formula: string
+  grupo: string | null
+}
+
+export interface RecursoSistema {
+  chave: string
+  rotulo: string
+  maximo: string
+}
+
+/** Definição de um sistema de RPG (docs/formato-sistema.md). */
+export interface DefinicaoSistema {
+  formato: number
+  id: string
+  nome: string
+  versao: string
+  descricao: string | null
+  grupos: GrupoSistema[]
+  campos: CampoSistema[]
+  derivados: DerivadoSistema[]
+  recursos: RecursoSistema[]
+}
+
+export type ValoresBase = Record<string, number | boolean>
+
+export interface Ficha {
+  id: string
+  mesaId: string
+  donoId: string | null
+  nome: string
+  sistema: string
+  valoresBase: ValoresBase
+  calculados: Record<string, number>
+  atualizadoEm: string
+}
+
+export interface SalvarFichaPedido {
+  nome: string
+  donoId?: string | null
+  valoresBase: ValoresBase
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -175,6 +281,21 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 }
 
 export const api = {
+  definicaoSistema: (slug: string) => requisitar<DefinicaoSistema>(`/api/sistemas/${encodeURIComponent(slug)}`),
+  fichasDaMesa: (mesaId: string) => requisitar<Ficha[]>(`/api/mesas/${mesaId}/fichas`),
+  criarFicha: (mesaId: string, pedido: SalvarFichaPedido) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas`, { method: 'POST', body: JSON.stringify(pedido) }),
+  atualizarFicha: (mesaId: string, fichaId: string, pedido: SalvarFichaPedido) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas/${fichaId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ nome: pedido.nome, valoresBase: pedido.valoresBase }),
+    }),
+  preVisualizarFicha: (mesaId: string, valoresBase: ValoresBase, sinal?: AbortSignal) =>
+    requisitar<Record<string, number>>(`/api/mesas/${mesaId}/fichas/pre-visualizar`, {
+      method: 'POST',
+      body: JSON.stringify({ valoresBase }),
+      signal: sinal,
+    }),
   status: () => requisitar<StatusResponse>('/api/status'),
   provedores: () => requisitar<Provedores>('/api/auth/provedores'),
   eu: () => requisitar<Usuario>('/api/auth/eu'),
@@ -257,6 +378,18 @@ export const api = {
   encerrarEncontro: (mesaId: string) =>
     requisitar<EncontroEstado>(`/api/mesas/${mesaId}/encontro`, {
       method: 'DELETE',
+    }),
+  rolagensDaMesa: (mesaId: string, limite = 50) =>
+    requisitar<Rolagem[]>(`/api/mesas/${mesaId}/rolagens?limite=${limite}`),
+  rolarExpressao: (mesaId: string, pedido: RolarExpressaoPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  rolarCampo: (mesaId: string, pedido: RolarCampoPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens/campo`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
     }),
 }
 

@@ -154,15 +154,32 @@ class EstadoFichaIntegrationTest {
                 Papel.JOGADOR));
     }
 
+    /** Guerreiro D&D 5e nível 5: 44 PV e 5 dados de vida (os números da antiga calculadora falsa). */
+    private static final String GUERREIRO_NIVEL_5 = """
+            {"nivel": 5, "dado_de_vida": 10, "forca": 16, "destreza": 14, "constituicao": 15,
+             "inteligencia": 10, "sabedoria": 12, "carisma": 8,
+             "prof_atletismo": true, "prof_percepcao": true,
+             "prof_salvaguarda_forca": true, "prof_salvaguarda_constituicao": true,
+             "ca_armadura": 16, "limite_destreza_ca": 0, "bonus_escudo": 2}""";
+
+    /**
+     * Cria uma ficha de guerreiro nível 5 pela API de fichas (#11) e devolve o estado ao vivo,
+     * que nasce junto com ela.
+     */
     private JsonNode criarEstado(SessaoHttp sessao, UUID mesaId, String nomePersonagem, UUID donoId) throws Exception {
-        String json = donoId == null
-                ? """
-                  {"nomePersonagem": "%s"}""".formatted(nomePersonagem)
-                : """
-                  {"nomePersonagem": "%s", "donoId": "%s"}""".formatted(nomePersonagem, donoId);
-        var resp = post(sessao, "/api/mesas/" + mesaId + "/estados", json);
+        String dono = donoId == null ? "" : ", \"donoId\": \"%s\"".formatted(donoId);
+        var resp = post(sessao, "/api/mesas/" + mesaId + "/fichas", """
+                {"nome": "%s"%s, "valoresBase": %s}""".formatted(nomePersonagem, dono, GUERREIRO_NIVEL_5));
         assertThat(resp.statusCode()).isEqualTo(201);
-        return jsonMapper.readTree(resp.body());
+        String fichaId = jsonMapper.readTree(resp.body()).get("id").asString();
+
+        JsonNode estados = jsonMapper.readTree(get(sessao, "/api/mesas/" + mesaId + "/estados").body());
+        for (JsonNode estado : estados) {
+            if (estado.get("fichaId").asString().equals(fichaId)) {
+                return estado;
+            }
+        }
+        throw new AssertionError("A ficha " + fichaId + " foi criada sem estado ao vivo.");
     }
 
     private StompSession conectarStomp(SessaoHttp sessao) throws Exception {
@@ -208,7 +225,7 @@ class EstadoFichaIntegrationTest {
 
         JsonNode criado = criarEstado(mestre, mesaId, "Thordin", null);
 
-        // CalculadoraDeFichaFalsa: pv_max = 44, dados_de_vida_max = 5
+        // Guerreiro nível 5: pv_max = 44, dados_de_vida_max = 5
         assertThat(criado.get("pvAtual").asInt()).isEqualTo(44);
         assertThat(criado.get("pvMaximo").asInt()).isEqualTo(44);
         assertThat(criado.get("pvTemporario").asInt()).isEqualTo(0);
@@ -221,6 +238,23 @@ class EstadoFichaIntegrationTest {
 
         JsonNode lista = jsonMapper.readTree(get(mestre, "/api/mesas/" + mesaId + "/estados").body());
         assertThat(lista).hasSize(1);
+    }
+
+    @Test
+    void atalhoPostEstadosCriaUmaFichaDeVerdadeComValoresPadrao() throws Exception {
+        SessaoHttp mestre = cadastrarELogar("Mestre");
+        UUID mesaId = criarMesa(mestre, "Atalho");
+
+        var resp = post(mestre, "/api/mesas/" + mesaId + "/estados", """
+                {"nomePersonagem": "Goblin", "fichaId": "%s"}""".formatted(UUID.randomUUID()));
+
+        assertThat(resp.statusCode()).isEqualTo(201);
+        JsonNode estado = jsonMapper.readTree(resp.body());
+        // D&D 5e com valores padrão: d8 + mod CON 0 = 8 PV.
+        assertThat(estado.get("pvMaximo").asInt()).isEqualTo(8);
+        // O fichaId enviado pelo cliente é ignorado: a ficha é criada pelo servidor e existe em /fichas.
+        String fichaId = estado.get("fichaId").asString();
+        assertThat(get(mestre, "/api/mesas/" + mesaId + "/fichas/" + fichaId).statusCode()).isEqualTo(200);
     }
 
     @Test

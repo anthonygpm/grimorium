@@ -59,6 +59,11 @@ public class EstadoFicha {
         this.atualizadoEm = Instant.now();
     }
 
+    public void renomear(String nomePersonagem) {
+        this.nomePersonagem = nomePersonagem;
+        this.atualizadoEm = Instant.now();
+    }
+
     public void aplicarDano(int dano) {
         int absorvido = Math.min(this.pvTemporario, dano);
         this.pvTemporario -= absorvido;

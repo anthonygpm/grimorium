@@ -1,8 +1,10 @@
 package io.github.anthonygpm.grimorium.sistema;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -72,6 +74,11 @@ public class SistemaService {
     }
 
     public enum ResultadoSincronizacao { CRIADO, ATUALIZADO, JA_ATUALIZADO, IGNORADO_PERTENCE_A_UM_MESTRE }
+
+    @Transactional(readOnly = true)
+    public List<Sistema> listar() {
+        return sistemas.findAll(Sort.by("nome"));
+    }
 
     @Transactional(readOnly = true)
     public boolean existe(String slug) {

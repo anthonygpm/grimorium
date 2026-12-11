@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Contrato que QUALQUER calculadora de D&D 5e precisa cumprir.
- * A calculadora falsa cumpre hoje; a calculadora real (#11, com a definição do #7) vai herdar este mesmo teste.
+ * Cumprido pela calculadora de referência dos testes e pela definição real do D&D 5e (Dnd5eTest.Contrato).
  * Se uma chave sair daqui, a trilha B quebra: por isso as chaves vivem num lugar só.
  */
 abstract class ContratoCalculadoraDnd5eTest {

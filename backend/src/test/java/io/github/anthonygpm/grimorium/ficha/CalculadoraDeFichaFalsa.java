@@ -5,19 +5,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.stereotype.Component;
-
 /**
- * IMPLEMENTAÇÃO PROVISÓRIA. Devolve sempre o mesmo guerreiro de D&D 5e nível 5,
- * para a trilha B desenvolver rolagens e estado ao vivo antes do motor real existir.
- * Será trocada pela calculadora real na issue #11 (ficha), que junta a ficha salva,
- * a definição do sistema e o {@link AvaliadorDeFicha}.
+ * Calculadora de referência usada só em testes: devolve sempre o mesmo guerreiro de D&D 5e
+ * nível 5, com números conferidos à mão. Foi a implementação provisória da trilha B até a
+ * #11; hoje serve para garantir que o motor real com a definição do D&D 5e dá os mesmos
+ * valores ({@code Dnd5eTest.motorRealDaOsMesmosNumerosDaCalculadoraFalsa}).
  *
  * <p>Personagem: FOR 16, DES 14, CON 15, INT 10, SAB 12, CAR 8; proficiente em
  * Atletismo e Percepção e nas salvaguardas de Força e Constituição.
  */
-@Component
-public class CalculadoraDeFichaFalsa implements CalculadoraDeFicha {
+class CalculadoraDeFichaFalsa implements CalculadoraDeFicha {
 
     private static final int NIVEL = 5;
     private static final int BONUS_PROFICIENCIA = 3;
