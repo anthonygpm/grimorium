@@ -141,11 +141,20 @@ class RolagemIntegrationTest {
                 Papel.JOGADOR));
     }
 
+    /** Guerreiro D&D 5e nível 5 (Atletismo +6, Percepção +4): os números da antiga calculadora falsa. */
+    private static final String GUERREIRO_NIVEL_5 = """
+            {"nivel": 5, "dado_de_vida": 10, "forca": 16, "destreza": 14, "constituicao": 15,
+             "inteligencia": 10, "sabedoria": 12, "carisma": 8,
+             "prof_atletismo": true, "prof_percepcao": true,
+             "prof_salvaguarda_forca": true, "prof_salvaguarda_constituicao": true,
+             "ca_armadura": 16, "limite_destreza_ca": 0, "bonus_escudo": 2}""";
+
+    /** Cria uma ficha de guerreiro nível 5 pela API de fichas (#11); o estado ao vivo nasce junto. */
     private String criarEstado(SessaoHttp sessao, UUID mesaId, String nomePersonagem) throws Exception {
-        var resp = post(sessao, "/api/mesas/" + mesaId + "/estados", """
-                {"nomePersonagem": "%s"}""".formatted(nomePersonagem));
+        var resp = post(sessao, "/api/mesas/" + mesaId + "/fichas", """
+                {"nome": "%s", "valoresBase": %s}""".formatted(nomePersonagem, GUERREIRO_NIVEL_5));
         assertThat(resp.statusCode()).isEqualTo(201);
-        return jsonMapper.readTree(resp.body()).get("fichaId").asString();
+        return jsonMapper.readTree(resp.body()).get("id").asString();
     }
 
     private StompSession conectarStomp(SessaoHttp sessao) throws Exception {
@@ -227,7 +236,7 @@ class RolagemIntegrationTest {
         String fichaB = criarEstado(jogadorB, mesaId, "Legolas");
         String urlCampo = "/api/mesas/" + mesaId + "/rolagens/campo";
 
-        // CalculadoraDeFichaFalsa: atletismo = +6; com bonusExtra = 2 => modificador = +8
+        // Guerreiro nível 5: atletismo = +6; com bonusExtra = 2 => modificador = +8
         var resp = post(jogadorA, urlCampo, """
                 {"fichaId": "%s", "chave": "atletismo", "bonusExtra": 2}""".formatted(fichaA));
         assertThat(resp.statusCode()).isEqualTo(201);
