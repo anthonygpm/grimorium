@@ -30,8 +30,9 @@ jobs:
         run: |
           set -euo pipefail
           arquivo="grimorium-$(date -u +%Y-%m-%d).sql.gz.gpg"
-          # pg_dump da mesma versão do banco (PostgreSQL 17), rodando em container.
-          docker run --rm -e BANCO_URL postgres:17 sh -c 'pg_dump --no-owner --no-privileges "$BANCO_URL"' \
+          # pg_dump da mesma versão do banco do Neon (PostgreSQL 18), rodando em container.
+          # O pg_dump recusa servidor mais novo que ele: se o Neon subir de versão, suba aqui também.
+          docker run --rm -e BANCO_URL postgres:18 sh -c 'pg_dump --no-owner --no-privileges "$BANCO_URL"' \
             | gzip \
             | gpg --batch --yes --symmetric --cipher-algo AES256 --passphrase "$SENHA" -o "$arquivo"
           test -s "$arquivo"
