@@ -15,8 +15,11 @@ public final class EstadoFichaDtos {
     private EstadoFichaDtos() {
     }
 
+    /**
+     * Atalho para criar uma ficha só com nome (valores padrão do sistema) pela tela da mesa.
+     * Cria a ficha de verdade em {@code /fichas}; o id nunca vem do cliente.
+     */
     public record CriarEstadoFichaRequest(
-            UUID fichaId,
             @NotBlank @Size(min = 1, max = 80) String nomePersonagem,
             UUID donoId) {
     }

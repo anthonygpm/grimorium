@@ -19,7 +19,7 @@ class ServicoDeRolagem {
 }
 ```
 
-Hoje a implementação é `CalculadoraDeFichaFalsa`: qualquer `fichaId` devolve o mesmo guerreiro nível 5. A calculadora real (#11), que usa o `AvaliadorDeFicha` com a definição abaixo, a substitui sem mudar quem consome.
+A implementação é `CalculadoraDeFichaPersistida`: lê a ficha salva (`/api/mesas/{mesaId}/fichas`), a definição do sistema da mesa e aplica o `AvaliadorDeFicha`. Para testar com números conhecidos, crie a ficha com os valores base do guerreiro nível 5 de `Dnd5eTest.GUERREIRO_NIVEL_5`.
 
 ## Definição do sistema
 
