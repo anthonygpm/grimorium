@@ -16,6 +16,7 @@ import {
 import { useState, type FormEvent } from 'react'
 
 import { api, ErroApi, type EstadoFicha, type Papel, type Participante } from '../api.ts'
+import { ModalHistoricoFicha } from './ModalHistoricoFicha.tsx'
 
 interface Props {
   mesaId: string
@@ -58,6 +59,7 @@ export function PainelEstadoFichas({
   const [npc, setNpc] = useState(false)
   const [criando, setCriando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const [historicoAlvo, setHistoricoAlvo] = useState<{ fichaId: string; nome: string } | null>(null)
 
   async function criarFicha(e: FormEvent) {
     e.preventDefault()
@@ -136,11 +138,21 @@ export function PainelEstadoFichas({
                 participantes={participantes}
                 estado={estado}
                 aoAtualizar={aoAtualizarEstado}
+                aoAbrirHistorico={() =>
+                  setHistoricoAlvo({ fichaId: estado.fichaId, nome: estado.nomePersonagem })
+                }
               />
             ))}
           </Stack>
         )}
       </Stack>
+
+      <ModalHistoricoFicha
+        mesaId={mesaId}
+        fichaId={historicoAlvo?.fichaId ?? null}
+        nomePersonagem={historicoAlvo?.nome ?? ''}
+        aoFechar={() => setHistoricoAlvo(null)}
+      />
     </Card>
   )
 }
@@ -152,6 +164,7 @@ interface CartaoProps {
   participantes: Participante[]
   estado: EstadoFicha
   aoAtualizar: (estado: EstadoFicha) => void
+  aoAbrirHistorico: () => void
 }
 
 function CartaoEstadoFicha({
@@ -161,6 +174,7 @@ function CartaoEstadoFicha({
   participantes,
   estado,
   aoAtualizar,
+  aoAbrirHistorico,
 }: CartaoProps) {
   const [quantia, setQuantia] = useState(1)
   const [pvTemp, setPvTemp] = useState(estado.pvTemporario)
@@ -209,6 +223,11 @@ function CartaoEstadoFicha({
               <Badge color="cyan" variant="light" size="sm">
                 +{estado.pvTemporario} temp
               </Badge>
+            )}
+            {meuPapel === 'MESTRE' && (
+              <Button size="xs" variant="subtle" onClick={aoAbrirHistorico}>
+                Histórico
+              </Button>
             )}
           </Group>
         </Group>

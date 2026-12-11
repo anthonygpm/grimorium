@@ -3,6 +3,7 @@ import { useMediaQuery } from '@mantine/hooks'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, type DefinicaoSistema, type Ficha, type Papel, type Participante } from '../api.ts'
+import { ModalHistoricoFicha } from '../componentes/ModalHistoricoFicha.tsx'
 import { EditorDeFicha } from './EditorDeFicha.tsx'
 
 interface Props {
@@ -21,6 +22,7 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
   const [erro, setErro] = useState<string | null>(null)
   // undefined = fechado; null = ficha nova
   const [aberta, setAberta] = useState<Ficha | null | undefined>(undefined)
+  const [historicoAlvo, setHistoricoAlvo] = useState<Ficha | null>(null)
   const telaPequena = useMediaQuery('(max-width: 48em)')
 
   const carregarFichas = useCallback(
@@ -112,9 +114,16 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
                       </Table.Td>
                     ))}
                     <Table.Td ta="right">
-                      <Button size="xs" variant="light" onClick={() => setAberta(ficha)}>
-                        {editavel ? 'Editar' : 'Ver'}
-                      </Button>
+                      <Group gap="xs" justify="flex-end" wrap="nowrap">
+                        {meuPapel === 'MESTRE' && (
+                          <Button size="xs" variant="subtle" onClick={() => setHistoricoAlvo(ficha)}>
+                            Histórico
+                          </Button>
+                        )}
+                        <Button size="xs" variant="light" onClick={() => setAberta(ficha)}>
+                          {editavel ? 'Editar' : 'Ver'}
+                        </Button>
+                      </Group>
                     </Table.Td>
                   </Table.Tr>
                 )
@@ -144,6 +153,13 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
           />
         </Modal>
       )}
+
+      <ModalHistoricoFicha
+        mesaId={mesaId}
+        fichaId={historicoAlvo?.id ?? null}
+        nomePersonagem={historicoAlvo?.nome ?? ''}
+        aoFechar={() => setHistoricoAlvo(null)}
+      />
     </Card>
   )
 }
