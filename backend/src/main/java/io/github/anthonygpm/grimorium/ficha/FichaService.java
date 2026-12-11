@@ -3,7 +3,9 @@ package io.github.anthonygpm.grimorium.ficha;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -17,6 +19,8 @@ import io.github.anthonygpm.grimorium.estado.EstadoFichaService;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.AtualizarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.FichaResponse;
+import io.github.anthonygpm.grimorium.historico.HistoricoFichaService;
+import io.github.anthonygpm.grimorium.historico.TipoAlteracaoFicha;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
@@ -44,16 +48,19 @@ public class FichaService {
     private final AvaliadorDeFicha avaliador;
     private final EstadoFichaService estados;
     private final JsonMapper jsonMapper;
+    private final HistoricoFichaService historico;
 
     public FichaService(FichaRepository fichas, ParticipacaoRepository participacoes,
                         CalculadoraDeFichaPersistida calculadora, AvaliadorDeFicha avaliador,
-                        EstadoFichaService estados, JsonMapper jsonMapper) {
+                        EstadoFichaService estados, JsonMapper jsonMapper,
+                        HistoricoFichaService historico) {
         this.fichas = fichas;
         this.participacoes = participacoes;
         this.calculadora = calculadora;
         this.avaliador = avaliador;
         this.estados = estados;
         this.jsonMapper = jsonMapper;
+        this.historico = historico;
     }
 
     @Transactional
@@ -64,6 +71,8 @@ public class FichaService {
 
         Ficha ficha = fichas.save(new Ficha(mesaId, donoId, pedido.nome().trim(), jsonMapper.writeValueAsString(valores)));
         estados.criarParaFicha(ficha.getId(), mesaId, donoId, ficha.getNome());
+        historico.registrar(mesaId, ficha.getId(), usuarioId, TipoAlteracaoFicha.FICHA,
+                "ficha", null, ficha.getNome(), "Ficha criada");
         return resposta(ficha);
     }
 
@@ -74,13 +83,34 @@ public class FichaService {
         if (participacao.getPapel() != Papel.MESTRE && !ficha.pertenceA(usuarioId)) {
             throw new AcessoNegadoException("Você só pode editar a própria ficha.");
         }
+        String nomeAntes = ficha.getNome();
+        Map<String, Object> valoresAntes = calculadora.lerValoresBase(ficha.getValoresBase());
         Map<String, Object> valores = validar(mesaId, pedido.valoresBase());
 
         ficha.atualizar(pedido.nome().trim(), jsonMapper.writeValueAsString(valores));
         fichas.save(ficha);
         // O estado ao vivo republica com os novos máximos (PV, recursos) e o nome atualizado.
         estados.aoAlterarFicha(fichaId, mesaId, ficha.getNome());
+
+        if (!nomeAntes.equals(ficha.getNome())) {
+            historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.FICHA,
+                    "nome", nomeAntes, ficha.getNome(), "Nome alterado");
+        }
+        Set<String> chaves = new TreeSet<>(valoresAntes.keySet());
+        chaves.addAll(valores.keySet());
+        for (String chave : chaves) {
+            Object antes = valoresAntes.get(chave);
+            Object depois = valores.get(chave);
+            if (!Objects.equals(antes, depois)) {
+                historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.VALOR_BASE,
+                        chave, formatarValor(antes), formatarValor(depois), "Valor base alterado");
+            }
+        }
         return resposta(ficha);
+    }
+
+    private static String formatarValor(Object valor) {
+        return valor == null ? null : String.valueOf(valor);
     }
 
     /**
