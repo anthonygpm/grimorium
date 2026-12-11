@@ -20,6 +20,8 @@ import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
 import io.github.anthonygpm.grimorium.rolagem.MotorDeRolagem.ResultadoRolagem;
+import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.AtualizarRolagemRequest;
+import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RegistrarRolagemTtsRequest;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolagemResponse;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolarCampoRequest;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolarExpressaoRequest;
@@ -84,7 +86,9 @@ public class RolagemService {
                 null,
                 normalizarRotulo(pedido.rotulo()),
                 resultado,
-                secreta);
+                OrigemRolagem.SITE,
+                secreta,
+                false);
     }
 
     @Transactional
@@ -93,43 +97,166 @@ public class RolagemService {
         boolean secreta = pedido.ehSecreta();
         validarSegredo(participacao, secreta);
 
-        EstadoFicha estado = estados.findById(pedido.fichaId())
-                .filter(e -> e.getMesaId().equals(mesaId))
-                .orElseThrow(() -> new RecursoNaoEncontradoException("Ficha não encontrada nesta mesa."));
-        if (participacao.getPapel() != Papel.MESTRE && !estado.pertenceA(autor.getId())) {
-            throw new AcessoNegadoException("Você só pode rolar com a própria ficha.");
-        }
+        CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
+                pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
 
-        String chave = pedido.chave().trim();
-        int valorCampo;
-        try {
-            valorCampo = calculadora.calcular(pedido.fichaId()).valor(chave);
-        } catch (ChaveDesconhecidaException e) {
-            throw new RequisicaoInvalidaException("chave", e.getMessage());
-        }
-
-        int bonusExtra = pedido.bonusExtra() != null ? pedido.bonusExtra() : 0;
-        long modificadorTotal = (long) valorCampo + bonusExtra;
-        if (Math.abs(modificadorTotal) > MotorDeRolagem.MAX_MODIFICADOR) {
-            throw new RequisicaoInvalidaException("bonusExtra",
-                    "Modificador total deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
-                            + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
-        }
-
-        ResultadoRolagem resultado = motor.rolarD20ComModificador((int) modificadorTotal, pedido.modo());
+        ResultadoRolagem resultado = motor.rolarD20ComModificador(campo.modificador(), pedido.modo());
         String rotulo = normalizarRotulo(pedido.rotulo());
         if (rotulo == null) {
-            rotulo = chave.replace('_', ' ');
+            rotulo = campo.chave().replace('_', ' ');
         }
 
         return registrarEPublicar(
                 mesaId,
                 autor,
                 pedido.fichaId(),
-                chave,
+                campo.chave(),
                 rotulo,
                 resultado,
-                secreta);
+                OrigemRolagem.SITE,
+                secreta,
+                false);
+    }
+
+    @Transactional
+    public RolagemResponse registrarTts(UUID mesaId, UsuarioPrincipal autor, RegistrarRolagemTtsRequest pedido) {
+        Participacao participacao = exigirParticipacao(mesaId, autor.getId());
+        boolean secreta = pedido.ehSecreta();
+        validarSegredo(participacao, secreta);
+
+        boolean momentoEspecial = pedido.ehMomentoEspecial();
+        if (pedido.fichaId() != null) {
+            if (pedido.chave() == null || pedido.chave().isBlank()) {
+                throw new RequisicaoInvalidaException("chave", "Informe o campo da ficha para esta rolagem.");
+            }
+            CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
+                    pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
+            ResultadoRolagem resultado = motor.registrarD20Manual(
+                    campo.modificador(), pedido.modo(), pedido.valoresDados());
+            String rotulo = normalizarRotulo(pedido.rotulo());
+            if (rotulo == null) {
+                rotulo = campo.chave().replace('_', ' ');
+            }
+            return registrarEPublicar(
+                    mesaId,
+                    autor,
+                    pedido.fichaId(),
+                    campo.chave(),
+                    rotulo,
+                    resultado,
+                    OrigemRolagem.TTS,
+                    secreta,
+                    momentoEspecial);
+        }
+
+        if (pedido.expressao() == null || pedido.expressao().isBlank()) {
+            throw new RequisicaoInvalidaException("expressao",
+                    "Informe uma expressão de dados ou selecione um campo da ficha.");
+        }
+        ResultadoRolagem resultado = motor.registrarValoresManuais(
+                pedido.expressao(), pedido.modo(), pedido.valoresDados());
+        return registrarEPublicar(
+                mesaId,
+                autor,
+                null,
+                null,
+                normalizarRotulo(pedido.rotulo()),
+                resultado,
+                OrigemRolagem.TTS,
+                secreta,
+                momentoEspecial);
+    }
+
+    @Transactional
+    public RolagemResponse atualizar(UUID mesaId,
+                                     UUID rolagemId,
+                                     UUID usuarioId,
+                                     AtualizarRolagemRequest pedido) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        if (participacao.getPapel() != Papel.MESTRE) {
+            throw new AcessoNegadoException("Apenas o mestre pode editar rolagens.");
+        }
+
+        Rolagem rolagem = rolagens.findById(rolagemId)
+                .filter(r -> r.getMesaId().equals(mesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Rolagem não encontrada."));
+
+        String dadosJson = rolagem.getDadosRolados();
+        int total = rolagem.getTotal();
+        List<GrupoDadosRolados> grupos = null;
+
+        if (pedido.valoresDados() != null) {
+            if (rolagem.getOrigem() != OrigemRolagem.TTS) {
+                throw new RequisicaoInvalidaException("valoresDados",
+                        "Apenas rolagens do TTS podem ter os valores dos dados alterados.");
+            }
+            ResultadoRolagem recalculado = motor.registrarValoresManuais(
+                    rolagem.getExpressao(), rolagem.getModo(), pedido.valoresDados());
+            grupos = recalculado.grupos();
+            dadosJson = jsonMapper.writeValueAsString(grupos);
+            total = recalculado.total();
+        }
+
+        String novoRotulo = pedido.rotulo() != null ? normalizarRotulo(pedido.rotulo()) : rolagem.getRotulo();
+        boolean novoMomentoEspecial = pedido.momentoEspecial() != null
+                ? pedido.momentoEspecial()
+                : rolagem.isMomentoEspecial();
+
+        rolagem.atualizar(novoRotulo, dadosJson, total, novoMomentoEspecial);
+        Rolagem salva = rolagens.save(rolagem);
+
+        RolagemResponse resposta = grupos != null ? respostaDe(salva, grupos) : respostaDe(salva);
+        eventos.publishEvent(new RolagemAtualizadaEvent(mesaId, salva.getAutorId(), salva.isSecreta(), resposta));
+        return resposta;
+    }
+
+    @Transactional
+    public void remover(UUID mesaId, UUID rolagemId, UUID usuarioId) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        if (participacao.getPapel() != Papel.MESTRE) {
+            throw new AcessoNegadoException("Apenas o mestre pode remover rolagens.");
+        }
+
+        Rolagem rolagem = rolagens.findById(rolagemId)
+                .filter(r -> r.getMesaId().equals(mesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Rolagem não encontrada."));
+
+        rolagens.delete(rolagem);
+        eventos.publishEvent(new RolagemRemovidaEvent(mesaId, rolagem.getAutorId(), rolagem.isSecreta(), rolagem.getId()));
+    }
+
+    private record CampoResolvido(String chave, int modificador) {
+    }
+
+    private CampoResolvido resolverCampo(UUID mesaId,
+                                         UsuarioPrincipal autor,
+                                         Participacao participacao,
+                                         UUID fichaId,
+                                         String chaveBruta,
+                                         Integer bonusExtraInformado) {
+        EstadoFicha estado = estados.findById(fichaId)
+                .filter(e -> e.getMesaId().equals(mesaId))
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Ficha não encontrada nesta mesa."));
+        if (participacao.getPapel() != Papel.MESTRE && !estado.pertenceA(autor.getId())) {
+            throw new AcessoNegadoException("Você só pode rolar com a própria ficha.");
+        }
+
+        String chave = chaveBruta.trim();
+        int valorCampo;
+        try {
+            valorCampo = calculadora.calcular(fichaId).valor(chave);
+        } catch (ChaveDesconhecidaException e) {
+            throw new RequisicaoInvalidaException("chave", e.getMessage());
+        }
+
+        int bonusExtra = bonusExtraInformado != null ? bonusExtraInformado : 0;
+        long modificadorTotal = (long) valorCampo + bonusExtra;
+        if (Math.abs(modificadorTotal) > MotorDeRolagem.MAX_MODIFICADOR) {
+            throw new RequisicaoInvalidaException("bonusExtra",
+                    "Modificador total deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
+                            + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
+        }
+        return new CampoResolvido(chave, (int) modificadorTotal);
     }
 
     private RolagemResponse registrarEPublicar(UUID mesaId,
@@ -138,7 +265,9 @@ public class RolagemService {
                                                String chaveCampo,
                                                String rotulo,
                                                ResultadoRolagem resultado,
-                                               boolean secreta) {
+                                               OrigemRolagem origem,
+                                               boolean secreta,
+                                               boolean momentoEspecial) {
         String dadosJson = jsonMapper.writeValueAsString(resultado.grupos());
         Rolagem salvo = rolagens.save(new Rolagem(
                 mesaId,
@@ -149,11 +278,12 @@ public class RolagemService {
                 rotulo,
                 resultado.expressaoNormalizada(),
                 resultado.modo(),
-                OrigemRolagem.SITE,
+                origem,
                 dadosJson,
                 resultado.modificador(),
                 resultado.total(),
-                secreta));
+                secreta,
+                momentoEspecial));
 
         RolagemResponse resposta = respostaDe(salvo, resultado.grupos());
         eventos.publishEvent(new RolagemCriadaEvent(mesaId, autor.getId(), secreta, resposta));
@@ -199,6 +329,7 @@ public class RolagemService {
                 rolagem.getModificador(),
                 rolagem.getTotal(),
                 rolagem.isSecreta(),
+                rolagem.isMomentoEspecial(),
                 rolagem.getCriadoEm());
     }
 }

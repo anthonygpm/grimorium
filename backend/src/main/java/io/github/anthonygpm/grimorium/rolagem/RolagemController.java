@@ -5,9 +5,11 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -15,6 +17,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import io.github.anthonygpm.grimorium.auth.UsuarioPrincipal;
+import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.AtualizarRolagemRequest;
+import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RegistrarRolagemTtsRequest;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolagemResponse;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolarCampoRequest;
 import io.github.anthonygpm.grimorium.rolagem.RolagemDtos.RolarExpressaoRequest;
@@ -52,5 +56,29 @@ public class RolagemController {
                                       @PathVariable UUID mesaId,
                                       @Valid @RequestBody RolarCampoRequest pedido) {
         return servico.rolarCampo(mesaId, principal, pedido);
+    }
+
+    @PostMapping("/tts")
+    @ResponseStatus(HttpStatus.CREATED)
+    public RolagemResponse registrarTts(@AuthenticationPrincipal UsuarioPrincipal principal,
+                                        @PathVariable UUID mesaId,
+                                        @Valid @RequestBody RegistrarRolagemTtsRequest pedido) {
+        return servico.registrarTts(mesaId, principal, pedido);
+    }
+
+    @PutMapping("/{rolagemId}")
+    public RolagemResponse atualizar(@AuthenticationPrincipal UsuarioPrincipal principal,
+                                     @PathVariable UUID mesaId,
+                                     @PathVariable UUID rolagemId,
+                                     @Valid @RequestBody AtualizarRolagemRequest pedido) {
+        return servico.atualizar(mesaId, rolagemId, principal.getId(), pedido);
+    }
+
+    @DeleteMapping("/{rolagemId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void remover(@AuthenticationPrincipal UsuarioPrincipal principal,
+                        @PathVariable UUID mesaId,
+                        @PathVariable UUID rolagemId) {
+        servico.remover(mesaId, rolagemId, principal.getId());
     }
 }

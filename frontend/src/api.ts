@@ -161,6 +161,7 @@ export interface Rolagem {
   modificador: number
   total: number
   secreta: boolean
+  momentoEspecial: boolean
   criadoEm: string
 }
 
@@ -178,6 +179,24 @@ export interface RolarCampoPedido {
   bonusExtra?: number | null
   rotulo?: string | null
   secreta?: boolean
+}
+
+export interface RegistrarRolagemTtsPedido {
+  fichaId?: string | null
+  chave?: string | null
+  expressao?: string | null
+  modo?: ModoRolagem
+  bonusExtra?: number | null
+  valoresDados: number[]
+  rotulo?: string | null
+  momentoEspecial?: boolean
+  secreta?: boolean
+}
+
+export interface AtualizarRolagemPedido {
+  rotulo?: string | null
+  momentoEspecial?: boolean
+  valoresDados?: number[]
 }
 
 // ---------- Sistemas e fichas ----------
@@ -390,6 +409,20 @@ export const api = {
     requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens/campo`, {
       method: 'POST',
       body: JSON.stringify(pedido),
+    }),
+  registrarRolagemTts: (mesaId: string, pedido: RegistrarRolagemTtsPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens/tts`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  atualizarRolagem: (mesaId: string, rolagemId: string, pedido: AtualizarRolagemPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens/${rolagemId}`, {
+      method: 'PUT',
+      body: JSON.stringify(pedido),
+    }),
+  removerRolagem: (mesaId: string, rolagemId: string) =>
+    requisitar<void>(`/api/mesas/${mesaId}/rolagens/${rolagemId}`, {
+      method: 'DELETE',
     }),
 }
 
