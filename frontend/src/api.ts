@@ -95,6 +95,50 @@ export interface CriarEstadoFichaPedido {
   donoId?: string | null
 }
 
+export type ModoRolagem = 'NORMAL' | 'VANTAGEM' | 'DESVANTAGEM'
+export type OrigemRolagem = 'SITE' | 'TTS'
+
+export interface GrupoDadosRolados {
+  lados: number
+  sinal: number
+  valores: number[]
+  escolhidos: number[]
+}
+
+export interface Rolagem {
+  id: string
+  mesaId: string
+  autorId: string
+  autorNome: string
+  fichaId: string | null
+  chaveCampo: string | null
+  rotulo: string | null
+  expressao: string
+  modo: ModoRolagem
+  origem: OrigemRolagem
+  dadosRolados: GrupoDadosRolados[]
+  modificador: number
+  total: number
+  secreta: boolean
+  criadoEm: string
+}
+
+export interface RolarExpressaoPedido {
+  expressao: string
+  modo?: ModoRolagem
+  rotulo?: string | null
+  secreta?: boolean
+}
+
+export interface RolarCampoPedido {
+  fichaId: string
+  chave: string
+  modo?: ModoRolagem
+  bonusExtra?: number | null
+  rotulo?: string | null
+  secreta?: boolean
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -180,6 +224,18 @@ export const api = {
     requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/recursos/${encodeURIComponent(chave)}`, {
       method: 'PUT',
       body: JSON.stringify({ gasto }),
+    }),
+  rolagensDaMesa: (mesaId: string, limite = 50) =>
+    requisitar<Rolagem[]>(`/api/mesas/${mesaId}/rolagens?limite=${limite}`),
+  rolarExpressao: (mesaId: string, pedido: RolarExpressaoPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
+    }),
+  rolarCampo: (mesaId: string, pedido: RolarCampoPedido) =>
+    requisitar<Rolagem>(`/api/mesas/${mesaId}/rolagens/campo`, {
+      method: 'POST',
+      body: JSON.stringify(pedido),
     }),
 }
 
