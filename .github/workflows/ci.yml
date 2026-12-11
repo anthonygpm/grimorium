@@ -52,3 +52,20 @@ jobs:
         run: |
           npm run lint
           npm run build
+
+  imagens:
+    # Garante que as imagens de produção continuam compilando (não publica nada).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Imagem do back-end
+        run: docker build -t grimorium-backend backend
+      - name: Imagem do front-end (Caddy)
+        run: |
+          docker build -t grimorium-web frontend
+          docker run --rm -e DOMINIO=exemplo.local -e EMAIL_ACME=teste@exemplo.local \
+            grimorium-web caddy validate --config /etc/caddy/Caddyfile
+      - name: Compose de produção
+        run: |
+          printf 'DOMINIO=exemplo.local\nEMAIL_ACME=a@b.c\nDB_PASSWORD=x\n' > deploy/.env
+          docker compose -f deploy/compose.prod.yaml --env-file deploy/.env config --quiet

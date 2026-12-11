@@ -1,0 +1,83 @@
+# Produção: docker compose -f deploy/compose.prod.yaml --env-file deploy/.env up -d --build
+# Passo a passo completo em docs/deploy.md.
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: grimorium
+      POSTGRES_USER: grimorium
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?defina DB_PASSWORD em deploy/.env}
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U grimorium -d grimorium"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  backend:
+    build: ../backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://postgres:5432/grimorium
+      DB_USER: grimorium
+      DB_PASSWORD: ${DB_PASSWORD}
+      # Cookie de sessão só por HTTPS.
+      COOKIE_SEGURO: "true"
+      # "producao" = só e-mail e senha. "producao,discord" liga o login com Discord (precisa das duas chaves abaixo).
+      SPRING_PROFILES_ACTIVE: ${PERFIS:-producao}
+      DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
+      DISCORD_CLIENT_SECRET: ${DISCORD_CLIENT_SECRET:-}
+    # Sem porta publicada: só o Caddy fala com o back-end, pela rede interna.
+
+  web:
+    build: ../frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMINIO: ${DOMINIO:?defina DOMINIO em deploy/.env}
+      EMAIL_ACME: ${EMAIL_ACME:?defina EMAIL_ACME em deploy/.env}
+    volumes:
+      # Certificados HTTPS: precisam sobreviver a cada deploy.
+      - caddy_dados:/data
+      - caddy_config:/config
+
+  # Backup diário do banco, guardando os últimos 7 dias em deploy/backups/ na VM.
+  backup:
+    image: postgres:17
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        while true; do
+          arquivo=/backups/grimorium-$$(date +%Y-%m-%d_%H%M).sql.gz
+          if pg_dump -h postgres -U grimorium -d grimorium | gzip > "$$arquivo"; then
+            echo "backup ok: $$arquivo"
+          else
+            echo "backup FALHOU" && rm -f "$$arquivo"
+          fi
+          find /backups -name 'grimorium-*.sql.gz' -mtime +7 -delete
+          sleep 86400
+        done
+
+volumes:
+  dados:
+  caddy_dados:
+  caddy_config:

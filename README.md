@@ -16,6 +16,7 @@ Sistemas iniciais: D&D 5e e Ordem Paranormal. Novos sistemas podem ser cadastrad
 
 ## Documentação
 
+- [Deploy na Oracle Cloud](docs/deploy.md): VM gratuita, HTTPS, deploy automático e backups
 - [Chaves calculadas do D&D 5e](docs/chaves-dnd5e.md): contrato `FichaCalculada` entre as trilhas
 - [Formato de definição de sistema](docs/formato-sistema.md): como descrever um sistema de RPG em JSON
 
