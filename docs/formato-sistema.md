@@ -174,6 +174,32 @@ Uma definição inválida é recusada com **todos** os problemas de uma vez, cad
 }
 ```
 
+### Personagens prontos
+
+Aventuras costumam trazer fichas prontas. O sistema pode listá-las em `personagens`, e ao criar uma ficha aparece **Usar personagem pronto**, que preenche o nome e os valores (dá para ajustar antes de salvar) e já traz a foto.
+
+```json
+"personagens": [
+  {
+    "chave": "rhiona",
+    "nome": "Rhiona Mac Tuirenn",
+    "descricao": "Analista, ferreira, nível 3",
+    "valoresBase": { "nivel": 3, "fisico": 10, "luta": 10 },
+    "foto": "data:image/webp;base64,UklGR..."
+  }
+]
+```
+
+| Propriedade | Obrigatória | Regra |
+| --- | --- | --- |
+| `chave` | sim | Única na lista; letras minúsculas, números e `_` |
+| `nome` | sim | Até 80 caracteres |
+| `descricao` | não | Até 300 caracteres; aparece na lista de escolha |
+| `valoresBase` | não | Só campos do sistema, com o tipo certo; os ausentes ficam no padrão |
+| `foto` | não | Data URL de PNG, JPEG ou WebP de até 512 KB (uma foto 256×256 em WebP tem uns 10 KB) |
+
+A foto de qualquer ficha também pode ser trocada na mesa (menu "⋯" da ficha → **Adicionar foto**), com recorte quadrado.
+
 ## Importar pelo site
 
 Na aba **Sistemas** da tela inicial, qualquer pessoa logada importa um sistema, enviando o arquivo `.json` ou colando o texto. A validação é a mesma descrita em [Erros](#erros), e cada problema aparece na tela com o caminho no JSON.

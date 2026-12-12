@@ -18,6 +18,7 @@ import {
   type Papel,
   type Participante,
   type ValoresBase,
+  urlDaFoto,
 } from '../api.ts'
 import { Capitular } from '../componentes/Capitular.tsx'
 import { comSinal, montarLayout, valorDoCampo, type Secao } from './layoutDaFicha.ts'
@@ -53,6 +54,9 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [alterado, setAlterado] = useState(false)
+  // Chave do personagem pronto escolhido (só ao criar): a ficha nasce com a foto dele.
+  const [pronto, setPronto] = useState<string | null>(null)
+  const prontos = ficha === null ? (definicao.personagens ?? []) : []
 
   // Pré-visualização no servidor, 300 ms depois da última mudança.
   const pedidoAtual = useRef<AbortController | null>(null)
@@ -92,7 +96,12 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
     }
     setSalvando(true)
     try {
-      const pedido = { nome: nome.trim(), valoresBase: valores, donoId: dono === NPC ? null : dono }
+      const pedido = {
+        nome: nome.trim(),
+        valoresBase: valores,
+        donoId: dono === NPC ? null : dono,
+        personagem: ficha === null ? pronto : null,
+      }
       const salva = ficha === null
         ? await api.criarFicha(mesaId, pedido)
         : await api.atualizarFicha(mesaId, ficha.id, pedido)
@@ -113,8 +122,35 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
 
   return (
     <Stack gap="md">
+      {prontos.length > 0 && (
+        <Select
+          label="Usar personagem pronto"
+          description="Preenche o nome, os valores e a foto. Dá para ajustar tudo antes de salvar."
+          placeholder="Criar do zero"
+          clearable
+          value={pronto}
+          data={prontos.map((p) => ({ value: p.chave, label: p.descricao ? `${p.nome} (${p.descricao})` : p.nome }))}
+          onChange={(chave) => {
+            setPronto(chave)
+            const escolhido = prontos.find((p) => p.chave === chave)
+            if (escolhido) {
+              setNome(escolhido.nome)
+              setValores({ ...escolhido.valoresBase })
+              setAlterado(true)
+            }
+          }}
+        />
+      )}
       <div className="editor-topo">
-        <Capitular nome={nome || 'Ficha'} letra={nome ? undefined : '?'} tinta={nome ? undefined : 'carvao'} />
+        <Capitular
+          nome={nome || 'Ficha'}
+          letra={nome ? undefined : '?'}
+          tinta={nome ? undefined : 'carvao'}
+          foto={
+            prontos.find((p) => p.chave === pronto)?.foto ??
+            (ficha ? urlDaFoto(mesaId, ficha.id, ficha.fotoVersao) : null)
+          }
+        />
         <TextInput
           label="Nome do personagem"
           value={nome}

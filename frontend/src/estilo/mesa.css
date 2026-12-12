@@ -210,3 +210,6 @@ button.combatente-corpo:hover .combatente-nome { color: var(--color-ouro); }
 .estilo-dado[data-escolhido] { border-color: var(--color-ouro); background-color: var(--color-paper-2); }
 .estilo-dado:focus-visible { outline: 2px solid var(--color-ouro); outline-offset: 2px; }
 .rolagem-pavor { color: var(--color-vermelhao-claro); }
+/* Recorte da foto do personagem. */
+.recorte-foto { border-radius: var(--radius-card); cursor: grab; touch-action: none; box-shadow: 0 0 0 1px var(--color-rule-forte); background: var(--color-paper-3); }
+.recorte-foto:active { cursor: grabbing; }

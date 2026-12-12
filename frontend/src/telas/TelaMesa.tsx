@@ -341,7 +341,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
             <dl className="mesa-dados">
               <div>
                 <dt>Sistema</dt>
-                <dd>{rotuloSistema(mesa.sistema)}</dd>
+                <dd>{definicao?.nome ?? rotuloSistema(mesa.sistema)}</dd>
               </div>
               <div>
                 <dt>Você é</dt>

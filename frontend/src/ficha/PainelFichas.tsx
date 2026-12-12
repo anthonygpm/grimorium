@@ -3,8 +3,9 @@ import { useMediaQuery } from '@mantine/hooks'
 import { IconDots } from '@tabler/icons-react'
 import { useCallback, useEffect, useState } from 'react'
 
-import { api, ErroApi, type DefinicaoSistema, type Ficha, type Papel, type Participante } from '../api.ts'
+import { api, ErroApi, urlDaFoto, type DefinicaoSistema, type Ficha, type Papel, type Participante } from '../api.ts'
 import { Capitular } from '../componentes/Capitular.tsx'
+import { ModalFotoFicha } from '../componentes/ModalFotoFicha.tsx'
 import { ModalHistoricoFicha } from '../componentes/ModalHistoricoFicha.tsx'
 import { EditorDeFicha } from './EditorDeFicha.tsx'
 
@@ -27,6 +28,7 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
   const [historicoAlvo, setHistoricoAlvo] = useState<Ficha | null>(null)
   const [excluirAlvo, setExcluirAlvo] = useState<Ficha | null>(null)
   const [donoAlvo, setDonoAlvo] = useState<Ficha | null>(null)
+  const [fotoAlvo, setFotoAlvo] = useState<Ficha | null>(null)
   const telaPequena = useMediaQuery('(max-width: 48em)')
 
   const carregarFichas = useCallback(
@@ -77,7 +79,11 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
             const editavel = meuPapel === 'MESTRE' || ficha.donoId === usuarioId
             return (
               <li key={ficha.id} className="ficha">
-                <Capitular nome={ficha.nome} tinta={ficha.donoId === null ? 'carvao' : undefined} />
+                <Capitular
+                  nome={ficha.nome}
+                  tinta={ficha.donoId === null ? 'carvao' : undefined}
+                  foto={urlDaFoto(mesaId, ficha.id, ficha.fotoVersao)}
+                />
                 <div className="ficha-quem">
                   <h3>{ficha.nome}</h3>
                   <span>{nomeDoDono(ficha)}</span>
@@ -107,6 +113,9 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
                         </ActionIcon>
                       </Menu.Target>
                       <Menu.Dropdown>
+                        <Menu.Item onClick={() => setFotoAlvo(ficha)}>
+                          {ficha.fotoVersao ? 'Trocar foto' : 'Adicionar foto'}
+                        </Menu.Item>
                         {meuPapel === 'MESTRE' && (
                           <Menu.Item onClick={() => setDonoAlvo(ficha)}>Trocar dono</Menu.Item>
                         )}
@@ -159,6 +168,18 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
           aoFechar={() => setExcluirAlvo(null)}
           aoExcluir={async () => {
             setExcluirAlvo(null)
+            await carregarFichas().catch(() => setErro('Não foi possível atualizar a lista de fichas.'))
+          }}
+        />
+      )}
+
+      {fotoAlvo && (
+        <ModalFotoFicha
+          mesaId={mesaId}
+          ficha={fotoAlvo}
+          aoFechar={() => setFotoAlvo(null)}
+          aoSalvar={async () => {
+            setFotoAlvo(null)
             await carregarFichas().catch(() => setErro('Não foi possível atualizar a lista de fichas.'))
           }}
         />
