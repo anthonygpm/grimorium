@@ -269,59 +269,64 @@ def pintar_familia_ornamentado(pts, rotulo, rin, rot_d4, semente):
     return m.convert("RGB"), m
 
 
+PAVOR_FONTE = "/usr/share/fonts/truetype/liberation/LiberationSerif-Bold.ttf"
+
+
 def pintar_familia_pavor(pts, rotulo, rin, rot_d4, semente):
+    """Prata gasta com vãos escuros; número claro e grosso num disco preto, sem sangue por cima."""
     L = CELULA * SS
-    img = Image.new("L", (L, L), 0)
+    img = Image.new("L", (L, L), 0)  # metal (255) x vão (0)
+    numero = Image.new("L", (L, L), 0)
     d = ImageDraw.Draw(img)
+    dn = ImageDraw.Draw(numero)
     c = (L / 2, L / 2)
     n = len(pts)
-    interno = poligono_interno(pts, rin * 0.16)
+    # moldura fina junto às arestas
     d.polygon(pts, fill=255)
-    d.polygon(interno, fill=0)
+    d.polygon(poligono_interno(pts, rin * 0.07), fill=0)
     if rot_d4:
         for (x, y, g, t) in rot_d4:
-            r = rin * 0.4
+            r = rin * 0.46
             d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-            r2 = r * 0.8
-            d.ellipse((x - r2, y - r2, x + r2, y + r2), fill=30)
-            texto_centrado(d, (x, y), t, r2 * 1.5, 255, g, img)
+            r2 = r * 0.84
+            d.ellipse((x - r2, y - r2, x + r2, y + r2), fill=0)
+            texto_centrado(dn, (x, y), t, r2 * 1.75, 255, g, numero, PAVOR_FONTE)
         for p in pts:
             ang = math.atan2(p[1] - c[1], p[0] - c[0])
             dist = math.hypot(p[0] - c[0], p[1] - c[1])
-            t = (c[0] + math.cos(ang) * dist * 0.86, c[1] + math.sin(ang) * dist * 0.86)
-            s2 = rin * 0.22
+            t = (c[0] + math.cos(ang) * dist * 0.88, c[1] + math.sin(ang) * dist * 0.88)
+            s2 = rin * 0.16
             nx, ny = -math.sin(ang), math.cos(ang)
             d.polygon([(t[0] + math.cos(ang) * s2, t[1] + math.sin(ang) * s2), (t[0] + nx * s2 * 0.6, t[1] + ny * s2 * 0.6), (t[0] - nx * s2 * 0.6, t[1] - ny * s2 * 0.6)], fill=255)
     else:
+        r = rin * 0.7
+        r2 = rin * 0.62
         for p in pts:
             ang = math.atan2(p[1] - c[1], p[0] - c[0])
             dist = math.hypot(p[0] - c[0], p[1] - c[1])
-            w = rin * 0.09
+            w = rin * 0.05
             nx, ny = -math.sin(ang), math.cos(ang)
-            a = (c[0] + math.cos(ang) * rin * 0.6, c[1] + math.sin(ang) * rin * 0.6)
-            b = (c[0] + math.cos(ang) * dist * 0.86, c[1] + math.sin(ang) * dist * 0.86)
+            a = (c[0] + math.cos(ang) * r, c[1] + math.sin(ang) * r)
+            b = (c[0] + math.cos(ang) * dist * 0.9, c[1] + math.sin(ang) * dist * 0.9)
             d.polygon([(a[0] + nx * w, a[1] + ny * w), (b[0] + nx * w * 0.5, b[1] + ny * w * 0.5), (b[0] - nx * w * 0.5, b[1] - ny * w * 0.5), (a[0] - nx * w, a[1] - ny * w)], fill=255)
-            t = (c[0] + math.cos(ang) * dist * 0.7, c[1] + math.sin(ang) * dist * 0.7)
-            s2 = rin * 0.2
+            t = (c[0] + math.cos(ang) * dist * 0.8, c[1] + math.sin(ang) * dist * 0.8)
+            s2 = rin * 0.13
             d.polygon([(t[0] + math.cos(ang) * s2, t[1] + math.sin(ang) * s2), (t[0] + nx * s2 * 0.6, t[1] + ny * s2 * 0.6), (t[0] - nx * s2 * 0.6, t[1] - ny * s2 * 0.6)], fill=255)
-        for i in range(n * 2):
-            ang = math.pi * 2 * i / (n * 2) + math.atan2(pts[0][1] - c[1], pts[0][0] - c[0]) + math.pi / (n * 2)
-            r1 = rin * 0.78
-            d.arc((c[0] - r1, c[1] - r1, c[0] + r1, c[1] + r1), math.degrees(ang) - 12, math.degrees(ang) + 12, fill=255, width=int(rin * 0.05))
-        r = rin * 0.6
         d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
-        r2 = rin * 0.5
-        d.ellipse((c[0] - r2, c[1] - r2, c[0] + r2, c[1] + r2), fill=30)
-        texto_centrado(d, (c[0], c[1] - r2 * 0.05), rotulo, r2 * (1.45 if len(rotulo) == 1 else 1.05), 255, 0, img)
-    img = img.resize((CELULA, CELULA), Image.LANCZOS)
-    metal = np.asarray(img, dtype=np.float32) / 255
+        d.ellipse((c[0] - r2, c[1] - r2, c[0] + r2, c[1] + r2), fill=0)
+        texto_centrado(dn, (c[0], c[1] - r2 * 0.04), rotulo, r2 * (1.6 if len(rotulo) == 1 else 1.12), 255, 0, numero, PAVOR_FONTE)
     T = CELULA
+    img = img.resize((T, T), Image.LANCZOS)
+    numero_t = numero.resize((T, T), Image.LANCZOS)
+    metal = np.asarray(img, dtype=np.float32) / 255
+    num = np.asarray(numero_t, dtype=np.float32) / 255
+    # área do disco do número: sem sangue, para o número não se perder
+    perto = np.asarray(numero_t.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(4)), dtype=np.float32) / 255
     rnd = random.Random(semente)
-    # prata gasta: escovado (riscos horizontais finos), sujeira nos cantos dos vãos
     escovado = np.repeat(ruido(T, 96, semente)[:, :1], T, axis=1) * 0.25 + ruido(T, 6, semente + 1) * 0.35
     sujeira = 1 - np.asarray(img.filter(ImageFilter.GaussianBlur(T * 0.02)), dtype=np.float32) / 255
     base = 0.5 + escovado * 0.2 - np.clip(sujeira * 1.4, 0, 0.55) * 0.45
-    fundo = np.stack([base * 1.0, base * 0.98, base * 0.95], axis=-1) * metal[..., None] + np.array([0.025, 0.022, 0.02])[None, None] * (1 - metal[..., None])
+    fundo = np.stack([base * 1.0, base * 0.98, base * 0.95], axis=-1) * metal[..., None] + np.array([0.02, 0.018, 0.016])[None, None] * (1 - metal[..., None])
     sangue = Image.new("L", (T, T), 0)
     ds = ImageDraw.Draw(sangue)
     for _ in range(int(T * T / 1300)):
@@ -332,9 +337,12 @@ def pintar_familia_pavor(pts, rotulo, rin, rot_d4, semente):
             a = rnd.uniform(0, 6.28)
             l = rnd.uniform(r, r * 4)
             ds.line((x, y, x + math.cos(a) * l, y + math.sin(a) * l), fill=255, width=max(1, int(r / 3)))
-    s_ = np.asarray(sangue.filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32) / 255
-    cor = compor(fundo, [(s_ * 0.92, cor_rgb("#5e0a0c"))])
-    return cor, img.resize((CELULA * SS, CELULA * SS))
+    s_ = np.asarray(sangue.filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32) / 255 * (1 - np.clip(perto * 1.5, 0, 1))
+    cor = compor(fundo, [(s_ * 0.92, cor_rgb("#5e0a0c")), (num, cor_rgb("#ece8df"))])
+    # relevo: metal e número altos, vãos fundos
+    altura = np.clip(metal * 0.85 + num, 0, 1)
+    alt = Image.fromarray((altura * 255).astype(np.uint8), "L").resize((CELULA * SS, CELULA * SS))
+    return cor, alt
 
 
 def pintar_familia_entalhe(pts, rotulo, rin, rot_d4, semente):
@@ -410,7 +418,7 @@ def pintar_familia_liso(pts, rotulo, rin, rot_d4, semente):
 FAMILIAS = {
     # chanfro, segmentos, recuo (espessura, profundidade) da face; corpo (cor, metal, aspereza); força do relevo
     "ornamentado": dict(pintor=pintar_familia_ornamentado, chanfro=0.04, segmentos=3, recuo=(0.018, -0.012), corpo=((0.006, 0.006, 0.007), 0, 0.28), face=(0, 0.42), relevo=5.0),
-    "pavor": dict(pintor=pintar_familia_pavor, chanfro=0.06, segmentos=3, recuo=(0.05, -0.03), corpo=((0.16, 0.155, 0.15), 1, 0.52), face=(1, 0.5), relevo=9.0),
+    "pavor": dict(pintor=pintar_familia_pavor, chanfro=0.03, segmentos=3, recuo=(0.015, -0.02), corpo=((0.16, 0.155, 0.15), 1, 0.52), face=(1, 0.5), relevo=9.0),
     "entalhe": dict(pintor=pintar_familia_entalhe, chanfro=0.05, segmentos=3, recuo=(0.02, -0.008), corpo=((0.008, 0.008, 0.01), 0, 0.3), face=(0, 0.36), relevo=4.0),
     "classico": dict(pintor=pintar_familia_liso, chanfro=0.11, segmentos=5, recuo=None, corpo=((0.006, 0.006, 0.008), 0, 0.18), face=(0, 0.2), relevo=6.0),
     "nanquim": dict(pintor=pintar_familia_liso, chanfro=0.1, segmentos=5, recuo=None, corpo=((0.012, 0.03, 0.14), 0, 0.25), face=(0, 0.3), relevo=6.0),
