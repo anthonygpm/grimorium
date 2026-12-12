@@ -1,21 +1,21 @@
 import {
+  ActionIcon,
   Badge,
   Button,
-  Card,
   Checkbox,
   Group,
   Loader,
+  Menu,
   Modal,
   NumberInput,
-  Paper,
   SegmentedControl,
   Select,
   Stack,
   Tabs,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core'
+import { IconDots } from '@tabler/icons-react'
 import { useMemo, useState, type FormEvent } from 'react'
 
 import {
@@ -27,6 +27,8 @@ import {
   type Papel,
   type Rolagem,
 } from '../api.ts'
+import { BandejaDeDados } from '../dados/BandejaDeDados.tsx'
+import { criticoDe } from '../dados/rolagem.ts'
 
 interface Props {
   mesaId: string
@@ -34,6 +36,8 @@ interface Props {
   meuPapel: Papel
   estados: EstadoFicha[]
   rolagens: Rolagem[]
+  /** Rolagem que acabou de acontecer; null se a bandeja só mostra a última do histórico. */
+  aoVivoId: string | null
   carregando: boolean
   aoRegistrarRolagem: (rolagem: Rolagem) => void
   aoAtualizarRolagem: (rolagem: Rolagem) => void
@@ -74,6 +78,9 @@ const CAMPOS_DND5E = [
   { value: 'mod_carisma', label: 'Modificador de Carisma' },
 ]
 
+/** Dados que se rolam com um toque. */
+const DADOS_RAPIDOS = [4, 6, 8, 10, 12, 20, 100]
+
 const OPCOES_MODO = [
   { label: 'Normal', value: 'NORMAL' },
   { label: 'Vantagem', value: 'VANTAGEM' },
@@ -86,24 +93,41 @@ const ROTULO_MODO: Record<ModoRolagem, string> = {
   DESVANTAGEM: 'Desvantagem',
 }
 
-function formatarGrupo(grupo: GrupoDadosRolados, modo: ModoRolagem, indice: number): string {
-  const prefixo = indice === 0 ? (grupo.sinal < 0 ? '-' : '') : grupo.sinal < 0 ? '-' : '+'
+/** Os valores de um grupo de dados; na vantagem ou desvantagem, o descartado aparece riscado. */
+function ValoresDoGrupo({ grupo, modo, primeiro }: { grupo: GrupoDadosRolados; modo: ModoRolagem; primeiro: boolean }) {
+  const sinal = grupo.sinal < 0 ? '− ' : primeiro ? '' : '+ '
   if (modo !== 'NORMAL' && grupo.valores.length === 2 && grupo.escolhidos.length === 1) {
     const escolhido = grupo.escolhidos[0]
     const outro = grupo.valores[0] === escolhido ? grupo.valores[1] : grupo.valores[0]
-    return `${prefixo}d${grupo.lados}: [${escolhido}, ~${outro}~]`
+    return (
+      <span>
+        {sinal}
+        {escolhido} <s>{outro}</s>
+      </span>
+    )
   }
-  return `${prefixo}${grupo.valores.length}d${grupo.lados}: [${grupo.valores.join(', ')}]`
+  return (
+    <span>
+      {sinal}
+      {grupo.valores.length > 1 ? `(${grupo.valores.join(' + ')})` : grupo.valores[0]}
+    </span>
+  )
 }
 
-function formatarDetalhes(rolagem: Rolagem): string {
-  const partes = rolagem.dadosRolados.map((g, idx) => formatarGrupo(g, rolagem.modo, idx))
-  if (rolagem.modificador > 0) {
-    partes.push(`+${rolagem.modificador}`)
-  } else if (rolagem.modificador < 0) {
-    partes.push(`${rolagem.modificador}`)
-  }
-  return partes.join(' ')
+function DetalhesDaRolagem({ rolagem }: { rolagem: Rolagem }) {
+  return (
+    <span className="rolagem-conta">
+      <span>{rolagem.expressao}:</span>
+      {rolagem.dadosRolados.map((grupo, i) => (
+        <ValoresDoGrupo key={i} grupo={grupo} modo={rolagem.modo} primeiro={i === 0} />
+      ))}
+      {rolagem.modificador !== 0 && (
+        <span>
+          {rolagem.modificador > 0 ? '+' : '−'} {Math.abs(rolagem.modificador)}
+        </span>
+      )}
+    </span>
+  )
 }
 
 interface DadoSlot {
@@ -165,6 +189,7 @@ export function PainelRolagens({
   meuPapel,
   estados,
   rolagens,
+  aoVivoId,
   carregando,
   aoRegistrarRolagem,
   aoAtualizarRolagem,
@@ -201,6 +226,8 @@ export function PainelRolagens({
   const [removendoId, setRemovendoId] = useState<string | null>(null)
 
   const [rolando, setRolando] = useState(false)
+  // O histórico só conta o total depois que os dados param na bandeja.
+  const [pousadaId, setPousadaId] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
 
   const fichaAtivaId =
@@ -315,16 +342,20 @@ export function PainelRolagens({
     }
   }
 
-  async function enviarExpressao(e: FormEvent) {
+  function enviarExpressao(e: FormEvent) {
     e.preventDefault()
-    if (!expressao.trim()) {
+    void rolarExpressao(expressao.trim())
+  }
+
+  async function rolarExpressao(alvo: string) {
+    if (!alvo) {
       return
     }
     setErro(null)
     setRolando(true)
     try {
       const nova = await api.rolarExpressao(mesaId, {
-        expressao: expressao.trim(),
+        expressao: alvo,
         modo: modoExpressao,
         rotulo: rotuloExpressao.trim() || null,
         secreta: meuPapel === 'MESTRE' && secretaExpressao,
@@ -361,55 +392,68 @@ export function PainelRolagens({
   }
 
   return (
-    <Card withBorder shadow="sm" padding="lg">
-      <Stack gap="md">
-        <Title order={4}>Rolagens e histórico da mesa</Title>
+    <div className="rolagens">
+      <BandejaDeDados
+        rolagem={rolagens[0] ?? null}
+        animar={rolagens.length > 0 && rolagens[0].id === aoVivoId}
+        aoPousar={setPousadaId}
+      />
 
+      <div className="rolagens-controles">
         <Tabs defaultValue="expressao">
-          <Tabs.List>
-            <Tabs.Tab value="expressao">Expressão</Tabs.Tab>
-            <Tabs.Tab value="campo">Campo da ficha</Tabs.Tab>
-            <Tabs.Tab value="tts">Registrar rolagem do TTS</Tabs.Tab>
+          <Tabs.List grow>
+            <Tabs.Tab value="expressao">Dados</Tabs.Tab>
+            <Tabs.Tab value="campo">Da ficha</Tabs.Tab>
+            <Tabs.Tab value="tts">Do TTS</Tabs.Tab>
           </Tabs.List>
 
           <Tabs.Panel value="expressao" pt="sm">
             <form onSubmit={enviarExpressao}>
               <Stack gap="sm">
-                <Group align="flex-end" wrap="wrap">
+                <div className="dados-rapidos" role="group" aria-label="Rolar um dado">
+                  {DADOS_RAPIDOS.map((lados) => (
+                    <button
+                      key={lados}
+                      type="button"
+                      disabled={rolando}
+                      aria-label={`Rolar 1d${lados}`}
+                      onClick={() => void rolarExpressao(`1d${lados}`)}
+                    >
+                      d{lados}
+                    </button>
+                  ))}
+                </div>
+                <div className="rolar">
                   <TextInput
                     label="Expressão"
                     placeholder="Ex.: 1d20+5, 2d6"
                     value={expressao}
                     onChange={(e) => setExpressao(e.currentTarget.value)}
-                    style={{ flex: 1, minWidth: 160 }}
-                  />
-                  <TextInput
-                    label="Rótulo (opcional)"
-                    placeholder="Ex.: Ataque com espada"
-                    value={rotuloExpressao}
-                    onChange={(e) => setRotuloExpressao(e.currentTarget.value)}
-                    style={{ flex: 1, minWidth: 180 }}
                   />
                   <Button type="submit" loading={rolando} disabled={!expressao.trim()}>
                     Rolar
                   </Button>
-                </Group>
-
-                <Group justify="space-between" align="center" wrap="wrap">
-                  <SegmentedControl
-                    size="xs"
-                    data={OPCOES_MODO}
-                    value={modoExpressao}
-                    onChange={(v) => setModoExpressao(v as ModoRolagem)}
+                </div>
+                <TextInput
+                  aria-label="Rótulo (opcional)"
+                  placeholder="Rótulo, ex.: Ataque com espada"
+                  value={rotuloExpressao}
+                  onChange={(e) => setRotuloExpressao(e.currentTarget.value)}
+                />
+                <SegmentedControl
+                  size="xs"
+                  fullWidth
+                  data={OPCOES_MODO}
+                  value={modoExpressao}
+                  onChange={(v) => setModoExpressao(v as ModoRolagem)}
+                />
+                {meuPapel === 'MESTRE' && (
+                  <Checkbox
+                    label="Rolagem secreta (só você vê)"
+                    checked={secretaExpressao}
+                    onChange={(e) => setSecretaExpressao(e.currentTarget.checked)}
                   />
-                  {meuPapel === 'MESTRE' && (
-                    <Checkbox
-                      label="Rolagem secreta (só você vê)"
-                      checked={secretaExpressao}
-                      onChange={(e) => setSecretaExpressao(e.currentTarget.checked)}
-                    />
-                  )}
-                </Group>
+                )}
               </Stack>
             </form>
           </Tabs.Panel>
@@ -417,7 +461,7 @@ export function PainelRolagens({
           <Tabs.Panel value="campo" pt="sm">
             {fichasEditaveis.length === 0 ? (
               <Text c="dimmed" size="sm">
-                Adicione uma ficha no painel acima para rolar atributos ou perícias.
+                Adicione uma ficha ao grupo para rolar atributos ou perícias.
               </Text>
             ) : (
               <form onSubmit={enviarCampo}>
@@ -454,6 +498,7 @@ export function PainelRolagens({
                   <Group justify="space-between" align="center" wrap="wrap">
                     <SegmentedControl
                       size="xs"
+                      w="100%"
                       data={OPCOES_MODO}
                       value={modoCampo}
                       onChange={(v) => setModoCampo(v as ModoRolagem)}
@@ -486,6 +531,7 @@ export function PainelRolagens({
                   />
                   <SegmentedControl
                     size="xs"
+                    w="100%"
                     data={OPCOES_MODO}
                     value={ttsModo}
                     onChange={(v) => setTtsModo(v as ModoRolagem)}
@@ -575,99 +621,83 @@ export function PainelRolagens({
         </Tabs>
 
         {erro && (
-          <Text c="red" size="sm">
+          <Text c="vermelhao" size="sm" role="alert">
             {erro}
           </Text>
         )}
+      </div>
 
+      <div className="rolagens-historico">
+        <h2 className="subtitulo">Histórico da mesa</h2>
         {carregando ? (
-          <Group justify="center" py="md">
-            <Loader size="sm" />
-          </Group>
+          <Loader size="sm" />
         ) : rolagens.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            Nenhuma rolagem registrada nesta mesa ainda.
-          </Text>
+          <p className="apagado">Nenhuma rolagem registrada nesta mesa ainda.</p>
         ) : (
-          <Stack gap="xs">
-            {rolagens.map((rolagem) => (
-              <Paper
-                key={rolagem.id}
-                withBorder
-                p="sm"
-                style={rolagem.momentoEspecial ? { borderColor: 'var(--mantine-color-yellow-5)' } : undefined}
-              >
-                <Group justify="space-between" align="center" wrap="nowrap">
-                  <Stack gap={2}>
-                    <Group gap="xs" wrap="wrap">
-                      <Text fw={600} size="sm">
-                        {rolagem.autorNome}
-                      </Text>
-                      {rolagem.rotulo && (
-                        <Text size="sm" c="dimmed">
-                          • {rolagem.rotulo}
-                        </Text>
-                      )}
-                      {rolagem.origem === 'TTS' && (
-                        <Badge size="xs" color="cyan" variant="light">
-                          TTS
-                        </Badge>
-                      )}
-                      {rolagem.momentoEspecial && (
-                        <Badge size="xs" color="yellow" variant="filled">
-                          Momento especial
-                        </Badge>
-                      )}
-                      {rolagem.modo !== 'NORMAL' && (
-                        <Badge size="xs" variant="light" color={rolagem.modo === 'VANTAGEM' ? 'teal' : 'orange'}>
-                          {ROTULO_MODO[rolagem.modo]}
-                        </Badge>
-                      )}
-                      {rolagem.secreta && (
-                        <Badge size="xs" color="grape">
-                          Secreta
-                        </Badge>
-                      )}
-                    </Group>
-                    <Text size="xs" c="dimmed">
-                      {rolagem.expressao} → {formatarDetalhes(rolagem)}
-                    </Text>
-                  </Stack>
-
-                  <Group gap="xs" wrap="nowrap">
-                    {meuPapel === 'MESTRE' && (
-                      <>
-                        <Button size="xs" variant="subtle" onClick={() => abrirEdicao(rolagem)}>
-                          Editar
-                        </Button>
-                        <Button
-                          size="xs"
-                          color="red"
-                          variant="subtle"
-                          loading={removendoId === rolagem.id}
-                          onClick={() => remover(rolagem.id)}
-                        >
-                          Remover
-                        </Button>
-                      </>
+          <ol className="linhas">
+            {rolagens.map((rolagem) => {
+              const girando = rolagem.id === aoVivoId && pousadaId !== rolagem.id
+              const temSelo =
+                rolagem.origem === 'TTS' || rolagem.momentoEspecial || rolagem.modo !== 'NORMAL' || rolagem.secreta
+              return (
+                <li
+                  key={rolagem.id}
+                  className="rolagem"
+                  data-critico={(!girando && criticoDe(rolagem)) || undefined}
+                >
+                  <div className="rolagem-texto">
+                    <p>
+                      <strong>{rolagem.autorNome}</strong>
+                      {rolagem.rotulo && <span>{rolagem.rotulo}</span>}
+                    </p>
+                    {!girando && <DetalhesDaRolagem rolagem={rolagem} />}
+                    {temSelo && (
+                      <span className="rolagem-selos">
+                        {rolagem.momentoEspecial && <Badge color="ouro">Momento especial</Badge>}
+                        {rolagem.modo !== 'NORMAL' && (
+                          <Badge color={rolagem.modo === 'VANTAGEM' ? 'verdete' : 'ambar'}>
+                            {ROTULO_MODO[rolagem.modo]}
+                          </Badge>
+                        )}
+                        {rolagem.secreta && <Badge color="murice">Secreta</Badge>}
+                        {rolagem.origem === 'TTS' && <Badge color="lapis">TTS</Badge>}
+                      </span>
                     )}
-                    <Badge size="xl" variant="filled" color={rolagem.secreta ? 'grape' : 'violet'}>
-                      {rolagem.total}
-                    </Badge>
-                  </Group>
-                </Group>
-              </Paper>
-            ))}
-          </Stack>
+                  </div>
+                  <span className="rolagem-total">{girando ? '…' : rolagem.total}</span>
+                  {meuPapel === 'MESTRE' && (
+                    <Menu position="bottom-end" withinPortal>
+                      <Menu.Target>
+                        <ActionIcon
+                          variant="subtle"
+                          color="pedra"
+                          aria-label={`Ações da rolagem de ${rolagem.autorNome}`}
+                          loading={removendoId === rolagem.id}
+                        >
+                          <IconDots size={18} aria-hidden />
+                        </ActionIcon>
+                      </Menu.Target>
+                      <Menu.Dropdown>
+                        <Menu.Item onClick={() => abrirEdicao(rolagem)}>Editar</Menu.Item>
+                        <Menu.Item color="vermelhao" onClick={() => void remover(rolagem.id)}>
+                          Remover
+                        </Menu.Item>
+                      </Menu.Dropdown>
+                    </Menu>
+                  )}
+                </li>
+              )
+            })}
+          </ol>
         )}
-      </Stack>
+      </div>
 
       <Modal opened={editando !== null} onClose={() => setEditando(null)} title="Editar rolagem">
         {editando && (
           <form onSubmit={salvarEdicao}>
             <Stack gap="sm">
               <Text size="xs" c="dimmed">
-                {editando.autorNome} • {editando.expressao}
+                {editando.autorNome} rolou {editando.expressao}
               </Text>
               <TextInput
                 label="Rótulo"
@@ -704,7 +734,7 @@ export function PainelRolagens({
                 onChange={(e) => setEditMomentoEspecial(e.currentTarget.checked)}
               />
               {erroEdicao && (
-                <Text c="red" size="sm">
+                <Text c="vermelhao" size="sm">
                   {erroEdicao}
                 </Text>
               )}
@@ -720,6 +750,6 @@ export function PainelRolagens({
           </form>
         )}
       </Modal>
-    </Card>
+    </div>
   )
 }

@@ -1,19 +1,7 @@
-import {
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  Group,
-  Loader,
-  NumberInput,
-  Paper,
-  Select,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core'
-import { useState, type FormEvent } from 'react'
+import { ActionIcon, Button, Checkbox, Group, Loader, Menu, NumberInput, Select, Text, TextInput } from '@mantine/core'
+import { useReducedMotion } from '@mantine/hooks'
+import { IconArrowBackUp, IconDots, IconPlus, IconX } from '@tabler/icons-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 
 import {
   api,
@@ -22,6 +10,7 @@ import {
   type EstadoFicha,
   type Papel,
 } from '../api.ts'
+import { Capitular } from './Capitular.tsx'
 
 interface Props {
   mesaId: string
@@ -49,11 +38,25 @@ export function PainelEncontro({
   const [bonusManual, setBonusManual] = useState<number | string>('')
   const [manterOrdemManual, setManterOrdemManual] = useState(false)
 
+  const [adicionando, setAdicionando] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
   const ehMestre = meuPapel === 'MESTRE'
   const encontro = encontroEstado.ativo ? encontroEstado.encontro : null
+
+  // A fila acompanha a vez: quem joga agora fica sempre à vista.
+  const fila = useRef<HTMLOListElement>(null)
+  const semMovimento = useReducedMotion()
+  const daVezId = encontro?.combatentes.find((c) => c.turnoAtual)?.id
+  useEffect(() => {
+    const lista = fila.current
+    const item = lista?.querySelector<HTMLElement>('[aria-current]')
+    if (lista && item && daVezId) {
+      const left = item.offsetLeft - lista.offsetLeft - lista.clientWidth / 3
+      lista.scrollTo({ left, behavior: semMovimento ? 'auto' : 'smooth' })
+    }
+  }, [daVezId, semMovimento])
 
   async function executar(acao: () => Promise<EncontroEstado>, aoSucesso?: () => void) {
     setErro(null)
@@ -154,240 +157,226 @@ export function PainelEncontro({
     label: item.donoId ? item.nomePersonagem : `${item.nomePersonagem} (NPC)`,
   }))
 
-  return (
-    <Card withBorder shadow="sm" padding="lg">
-      <Stack gap="md">
-        <Group justify="space-between" align="center">
-          <Title order={4}>Iniciativa e turno atual</Title>
-          {encontro && (
-            <Badge color="violet" variant="filled">
-              Rodada {encontro.rodada}
-            </Badge>
-          )}
-        </Group>
+  if (carregando) {
+    return (
+      <div className="fita">
+        <Loader size="sm" />
+      </div>
+    )
+  }
 
-        {erro && (
-          <Text c="red" size="sm">
-            {erro}
-          </Text>
-        )}
+  const avisoDeErro = erro && (
+    <Text c="vermelhao" size="sm" role="alert" className="fita-erro">
+      {erro}
+    </Text>
+  )
 
-        {carregando ? (
-          <Loader size="sm" />
-        ) : !encontro ? (
-          ehMestre ? (
-            <form onSubmit={enviarInicio}>
-              <Group align="flex-end" gap="sm">
-                <TextInput
-                  label="Nome do encontro"
-                  placeholder="Ex.: Emboscada na estrada (opcional)"
-                  value={nomeEncontro}
-                  onChange={(e) => setNomeEncontro(e.currentTarget.value)}
-                  maxLength={80}
-                  style={{ flex: 1 }}
-                />
-                <Button type="submit" loading={ocupado}>
-                  Iniciar encontro
-                </Button>
-              </Group>
-            </form>
-          ) : (
-            <Text c="dimmed" size="sm">
-              Nenhum encontro ativo no momento.
-            </Text>
-          )
+  if (!encontro) {
+    return (
+      <div className="fita" data-parada>
+        {ehMestre ? (
+          <form onSubmit={enviarInicio} className="fita-inicio">
+            <TextInput
+              label="Nome do encontro"
+              placeholder="Ex.: Emboscada na estrada (opcional)"
+              value={nomeEncontro}
+              onChange={(e) => setNomeEncontro(e.currentTarget.value)}
+              maxLength={80}
+            />
+            <Button type="submit" loading={ocupado}>
+              Iniciar encontro
+            </Button>
+          </form>
         ) : (
-          <Stack gap="md">
-            <Group justify="space-between" align="center" wrap="wrap">
-              <Text fw={600}>{encontro.nome}</Text>
-              {ehMestre && (
-                <Group gap="xs" wrap="wrap">
-                  <Button
-                    size="xs"
-                    variant="light"
-                    disabled={ocupado || encontro.combatentes.length === 0}
-                    onClick={() => void executar(() => api.voltarTurno(mesaId))}
-                  >
-                    ← Turno anterior
-                  </Button>
-                  <Button
-                    size="xs"
-                    disabled={ocupado || encontro.combatentes.length === 0}
-                    onClick={() => void executar(() => api.avancarTurno(mesaId))}
-                  >
-                    Próximo turno →
-                  </Button>
-                  <Button
-                    size="xs"
-                    variant="default"
-                    disabled={ocupado || encontro.combatentes.length < 2}
-                    onClick={() => void executar(() => api.ordenarEncontroPorIniciativa(mesaId))}
-                  >
-                    Ordenar por iniciativa
-                  </Button>
-                  <Button
-                    size="xs"
-                    color="red"
-                    variant="light"
-                    disabled={ocupado}
-                    onClick={() => void executar(() => api.encerrarEncontro(mesaId))}
-                  >
-                    Encerrar encontro
-                  </Button>
-                </Group>
-              )}
-            </Group>
-
-            {encontro.combatentes.length === 0 ? (
-              <Text c="dimmed" size="sm">
-                Nenhum combatente adicionado ainda.
-              </Text>
-            ) : (
-              <Stack gap="xs">
-                {encontro.combatentes.map((combatente, indice) => (
-                  <Paper
-                    key={combatente.id}
-                    withBorder
-                    p="sm"
-                    style={
-                      combatente.turnoAtual
-                        ? { borderColor: 'var(--mantine-color-violet-5)', borderWidth: 2 }
-                        : undefined
-                    }
-                  >
-                    <Group justify="space-between" align="center" wrap="wrap">
-                      <Group gap="xs">
-                        <Badge color={combatente.turnoAtual ? 'violet' : 'gray'} variant="light">
-                          Inic. {combatente.iniciativa}
-                        </Badge>
-                        <Text fw={combatente.turnoAtual ? 700 : 500}>{combatente.nome}</Text>
-                        <Badge size="xs" variant="outline" color={combatente.npc ? 'orange' : 'blue'}>
-                          {combatente.npc ? 'NPC' : 'Jogador'}
-                        </Badge>
-                        {combatente.turnoAtual && (
-                          <Badge size="xs" color="violet">
-                            Turno atual
-                          </Badge>
-                        )}
-                      </Group>
-
-                      {ehMestre && (
-                        <Group gap="xs">
-                          <Button
-                            size="xs"
-                            variant="subtle"
-                            disabled={ocupado || indice === 0}
-                            onClick={() => moverCombatente(indice, -1)}
-                          >
-                            ↑
-                          </Button>
-                          <Button
-                            size="xs"
-                            variant="subtle"
-                            disabled={ocupado || indice === encontro.combatentes.length - 1}
-                            onClick={() => moverCombatente(indice, 1)}
-                          >
-                            ↓
-                          </Button>
-                          <Button
-                            size="xs"
-                            color="red"
-                            variant="subtle"
-                            disabled={ocupado}
-                            onClick={() => void executar(() => api.removerCombatente(mesaId, combatente.id))}
-                          >
-                            Remover
-                          </Button>
-                        </Group>
-                      )}
-                    </Group>
-                  </Paper>
-                ))}
-              </Stack>
-            )}
-
-            {ehMestre && (
-              <Paper withBorder p="sm">
-                <form onSubmit={enviarCombatente}>
-                  <Stack gap="xs">
-                    <Text fw={500} size="sm">
-                      Adicionar combatente
-                    </Text>
-                    <Group align="flex-end" gap="sm" wrap="wrap">
-                      {opcoesFichas.length > 0 && (
-                        <Select
-                          label="Ficha da mesa (opcional)"
-                          placeholder="Selecionar ficha"
-                          clearable
-                          data={opcoesFichas}
-                          value={fichaIdSelecionada}
-                          onChange={aoSelecionarFicha}
-                          style={{ minWidth: 200 }}
-                        />
-                      )}
-                      <TextInput
-                        label="Nome"
-                        placeholder="Nome do personagem ou NPC"
-                        value={nomeCombatente}
-                        onChange={(e) => setNomeCombatente(e.currentTarget.value)}
-                        maxLength={80}
-                        style={{ flex: 1, minWidth: 180 }}
-                      />
-                      {!rolarIniciativa ? (
-                        <NumberInput
-                          label="Iniciativa"
-                          value={iniciativaManual}
-                          onChange={setIniciativaManual}
-                          min={-1000}
-                          max={10000}
-                          step={1}
-                          w={110}
-                        />
-                      ) : (
-                        !fichaIdSelecionada && (
-                          <NumberInput
-                            label="Bônus (opc.)"
-                            placeholder="0"
-                            value={bonusManual}
-                            onChange={setBonusManual}
-                            min={-1000}
-                            max={1000}
-                            step={1}
-                            w={120}
-                          />
-                        )
-                      )}
-                    </Group>
-
-                    <Group justify="space-between" align="center" wrap="wrap">
-                      <Group gap="md" wrap="wrap">
-                        <Checkbox
-                          label="NPC"
-                          checked={npc}
-                          onChange={(e) => setNpc(e.currentTarget.checked)}
-                        />
-                        <Checkbox
-                          label="Rolar iniciativa (1d20 + bônus)"
-                          checked={rolarIniciativa}
-                          onChange={(e) => setRolarIniciativa(e.currentTarget.checked)}
-                        />
-                        <Checkbox
-                          label="Manter no fim da fila"
-                          checked={manterOrdemManual}
-                          onChange={(e) => setManterOrdemManual(e.currentTarget.checked)}
-                        />
-                      </Group>
-                      <Button type="submit" size="xs" loading={ocupado}>
-                        Adicionar combatente
-                      </Button>
-                    </Group>
-                  </Stack>
-                </form>
-              </Paper>
-            )}
-          </Stack>
+          <p>Nenhum encontro ativo no momento.</p>
         )}
-      </Stack>
-    </Card>
+        {avisoDeErro}
+      </div>
+    )
+  }
+
+  const semCombatentes = encontro.combatentes.length === 0
+
+  return (
+    <div className="fita">
+      <div className="fita-rodada">
+        <h2>{encontro.nome}</h2>
+        <p className="fita-numero">Rodada {encontro.rodada}</p>
+        {ehMestre && (
+          <div className="fita-turno">
+            <Button disabled={ocupado || semCombatentes} onClick={() => void executar(() => api.avancarTurno(mesaId))}>
+              Próximo turno
+            </Button>
+            <ActionIcon
+              size={36}
+              variant="default"
+              aria-label="Turno anterior"
+              title="Turno anterior"
+              disabled={ocupado || semCombatentes}
+              onClick={() => void executar(() => api.voltarTurno(mesaId))}
+            >
+              <IconArrowBackUp size={20} aria-hidden />
+            </ActionIcon>
+            <Menu position="bottom-start" withinPortal>
+              <Menu.Target>
+                <ActionIcon size={36} variant="default" aria-label="Mais ações do encontro" title="Mais ações">
+                  <IconDots size={20} aria-hidden />
+                </ActionIcon>
+              </Menu.Target>
+              <Menu.Dropdown>
+                <Menu.Item
+                  disabled={ocupado || encontro.combatentes.length < 2}
+                  onClick={() => void executar(() => api.ordenarEncontroPorIniciativa(mesaId))}
+                >
+                  Ordenar por iniciativa
+                </Menu.Item>
+                <Menu.Item
+                  color="vermelhao"
+                  disabled={ocupado}
+                  onClick={() => void executar(() => api.encerrarEncontro(mesaId))}
+                >
+                  Encerrar encontro
+                </Menu.Item>
+              </Menu.Dropdown>
+            </Menu>
+          </div>
+        )}
+      </div>
+
+      <ol className="fila" ref={fila} aria-label="Ordem de iniciativa">
+        {encontro.combatentes.map((combatente, indice) => {
+          const conteudo = (
+            <>
+              <span className="combatente-retrato">
+                <Capitular nome={combatente.nome} tinta={combatente.npc ? 'carvao' : undefined} />
+                <span className="combatente-iniciativa">
+                  <span className="visually-hidden">Iniciativa </span>
+                  {combatente.iniciativa}
+                </span>
+              </span>
+              <span className="combatente-nome">{combatente.nome}</span>
+              <span className="combatente-tipo">
+                {combatente.turnoAtual ? 'Turno atual' : combatente.npc ? 'NPC' : 'Jogador'}
+              </span>
+            </>
+          )
+          return (
+            <li key={combatente.id} className="combatente" aria-current={combatente.turnoAtual ? 'true' : undefined}>
+              {ehMestre ? (
+                <Menu position="bottom" withinPortal>
+                  <Menu.Target>
+                    <button type="button" className="combatente-corpo" title="Mover ou remover">
+                      {conteudo}
+                    </button>
+                  </Menu.Target>
+                  <Menu.Dropdown>
+                    <Menu.Item disabled={ocupado || indice === 0} onClick={() => moverCombatente(indice, -1)}>
+                      Mover para antes
+                    </Menu.Item>
+                    <Menu.Item
+                      disabled={ocupado || indice === encontro.combatentes.length - 1}
+                      onClick={() => moverCombatente(indice, 1)}
+                    >
+                      Mover para depois
+                    </Menu.Item>
+                    <Menu.Item
+                      color="vermelhao"
+                      disabled={ocupado}
+                      onClick={() => void executar(() => api.removerCombatente(mesaId, combatente.id))}
+                    >
+                      Remover
+                    </Menu.Item>
+                  </Menu.Dropdown>
+                </Menu>
+              ) : (
+                <div className="combatente-corpo">{conteudo}</div>
+              )}
+            </li>
+          )
+        })}
+        {semCombatentes && !ehMestre && <li className="apagado">Nenhum combatente adicionado ainda.</li>}
+        {ehMestre && (
+          <li className="combatente combatente-novo">
+            <button
+              type="button"
+              className="combatente-corpo"
+              aria-expanded={adicionando}
+              onClick={() => setAdicionando((aberto) => !aberto)}
+            >
+              <span className="combatente-retrato">
+                {adicionando ? <IconX size={26} aria-hidden /> : <IconPlus size={26} aria-hidden />}
+              </span>
+              <span className="combatente-nome">{adicionando ? 'Fechar' : 'Adicionar combatente'}</span>
+            </button>
+          </li>
+        )}
+      </ol>
+
+      {avisoDeErro}
+
+      {ehMestre && adicionando && (
+        <form onSubmit={enviarCombatente} className="fita-adicionar" aria-label="Adicionar combatente">
+          <div className="campos">
+            {opcoesFichas.length > 0 && (
+              <Select
+                label="Ficha da mesa (opcional)"
+                placeholder="Selecionar ficha"
+                clearable
+                data={opcoesFichas}
+                value={fichaIdSelecionada}
+                onChange={aoSelecionarFicha}
+              />
+            )}
+            <TextInput
+              label="Nome"
+              placeholder="Nome do personagem ou NPC"
+              value={nomeCombatente}
+              onChange={(e) => setNomeCombatente(e.currentTarget.value)}
+              maxLength={80}
+            />
+            {!rolarIniciativa ? (
+              <NumberInput
+                label="Iniciativa"
+                value={iniciativaManual}
+                onChange={setIniciativaManual}
+                min={-1000}
+                max={10000}
+                step={1}
+              />
+            ) : (
+              !fichaIdSelecionada && (
+                <NumberInput
+                  label="Bônus (opcional)"
+                  placeholder="0"
+                  value={bonusManual}
+                  onChange={setBonusManual}
+                  min={-1000}
+                  max={1000}
+                  step={1}
+                />
+              )
+            )}
+          </div>
+          <div className="rodape-do-form">
+            <Group gap="md">
+              <Checkbox label="NPC" checked={npc} onChange={(e) => setNpc(e.currentTarget.checked)} />
+              <Checkbox
+                label="Rolar iniciativa (1d20 + bônus)"
+                checked={rolarIniciativa}
+                onChange={(e) => setRolarIniciativa(e.currentTarget.checked)}
+              />
+              <Checkbox
+                label="Manter no fim da fila"
+                checked={manterOrdemManual}
+                onChange={(e) => setManterOrdemManual(e.currentTarget.checked)}
+              />
+            </Group>
+            <Button type="submit" loading={ocupado}>
+              Adicionar combatente
+            </Button>
+          </div>
+        </form>
+      )}
+    </div>
   )
 }

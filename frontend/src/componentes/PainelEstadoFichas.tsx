@@ -1,21 +1,9 @@
-import {
-  Badge,
-  Button,
-  Card,
-  Checkbox,
-  Group,
-  Loader,
-  NumberInput,
-  Paper,
-  Progress,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core'
+import { ActionIcon, Badge, Button, Checkbox, Loader, NumberInput, Text, TextInput } from '@mantine/core'
+import { IconMinus, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 
 import { api, ErroApi, type EstadoFicha, type Papel, type Participante } from '../api.ts'
+import { Capitular } from './Capitular.tsx'
 import { ModalHistoricoFicha } from './ModalHistoricoFicha.tsx'
 
 interface Props {
@@ -28,22 +16,22 @@ interface Props {
   aoAtualizarEstado: (estado: EstadoFicha) => void
 }
 
-function corBarraPv(atual: number, maximo: number): string {
-  if (maximo <= 0) {
-    return 'gray'
+type Saude = 'bem' | 'ferido' | 'critico' | 'caido'
+
+function saudeDe(atual: number, maximo: number): Saude {
+  if (maximo <= 0 || atual <= 0) {
+    return 'caido'
   }
   const fracao = atual / maximo
   if (fracao > 0.5) {
-    return 'green'
+    return 'bem'
   }
-  if (fracao > 0.25) {
-    return 'yellow'
-  }
-  return 'red'
+  return fracao > 0.25 ? 'ferido' : 'critico'
 }
 
 function rotuloRecurso(chave: string): string {
-  return chave.replaceAll('_', ' ')
+  const texto = chave.replaceAll('_', ' ')
+  return texto.charAt(0).toUpperCase() + texto.slice(1)
 }
 
 export function PainelEstadoFichas({
@@ -85,67 +73,51 @@ export function PainelEstadoFichas({
   }
 
   return (
-    <Card withBorder shadow="sm" padding="lg">
-      <Stack gap="md">
-        <Title order={4}>PV e recursos ao vivo</Title>
+    <div className="grupo">
+      {carregando ? (
+        <Loader size="sm" />
+      ) : estados.length === 0 ? (
+        <p className="apagado">Nenhum personagem no controle ao vivo ainda. Adicione o primeiro abaixo.</p>
+      ) : (
+        <ul className="grupo-lista">
+          {estados.map((estado) => (
+            <CartaoEstadoFicha
+              key={estado.fichaId}
+              mesaId={mesaId}
+              usuarioId={usuarioId}
+              meuPapel={meuPapel}
+              participantes={participantes}
+              estado={estado}
+              aoAtualizar={aoAtualizarEstado}
+              aoAbrirHistorico={() => setHistoricoAlvo({ fichaId: estado.fichaId, nome: estado.nomePersonagem })}
+            />
+          ))}
+        </ul>
+      )}
 
-        <form onSubmit={criarFicha}>
-          <Stack gap="xs">
-            <Group align="flex-end" wrap="wrap">
-              <TextInput
-                label="Adicionar personagem à sessão"
-                placeholder="Nome do personagem"
-                value={nomeNovo}
-                onChange={(e) => setNomeNovo(e.currentTarget.value)}
-                style={{ flex: 1, minWidth: 200 }}
-              />
-              <Button type="submit" loading={criando} disabled={!nomeNovo.trim()}>
-                Adicionar
-              </Button>
-            </Group>
-            {meuPapel === 'MESTRE' && (
-              <Checkbox
-                label="Ficha de NPC (controlada só pelo mestre)"
-                checked={npc}
-                onChange={(e) => setNpc(e.currentTarget.checked)}
-              />
-            )}
-          </Stack>
-        </form>
-
+      <form onSubmit={criarFicha} className="grupo-novo">
+        <TextInput
+          label="Adicionar personagem à sessão"
+          placeholder="Nome do personagem"
+          value={nomeNovo}
+          onChange={(e) => setNomeNovo(e.currentTarget.value)}
+        />
+        <Button type="submit" variant="default" loading={criando} disabled={!nomeNovo.trim()}>
+          Adicionar
+        </Button>
+        {meuPapel === 'MESTRE' && (
+          <Checkbox
+            label="Ficha de NPC (controlada só pelo mestre)"
+            checked={npc}
+            onChange={(e) => setNpc(e.currentTarget.checked)}
+          />
+        )}
         {erro && (
-          <Text c="red" size="sm">
+          <Text c="vermelhao" size="sm" role="alert">
             {erro}
           </Text>
         )}
-
-        {carregando ? (
-          <Group justify="center" py="md">
-            <Loader size="sm" />
-          </Group>
-        ) : estados.length === 0 ? (
-          <Text c="dimmed" size="sm">
-            Nenhum personagem adicionado ao controle ao vivo ainda.
-          </Text>
-        ) : (
-          <Stack gap="sm">
-            {estados.map((estado) => (
-              <CartaoEstadoFicha
-                key={estado.fichaId}
-                mesaId={mesaId}
-                usuarioId={usuarioId}
-                meuPapel={meuPapel}
-                participantes={participantes}
-                estado={estado}
-                aoAtualizar={aoAtualizarEstado}
-                aoAbrirHistorico={() =>
-                  setHistoricoAlvo({ fichaId: estado.fichaId, nome: estado.nomePersonagem })
-                }
-              />
-            ))}
-          </Stack>
-        )}
-      </Stack>
+      </form>
 
       <ModalHistoricoFicha
         mesaId={mesaId}
@@ -153,7 +125,7 @@ export function PainelEstadoFichas({
         nomePersonagem={historicoAlvo?.nome ?? ''}
         aoFechar={() => setHistoricoAlvo(null)}
       />
-    </Card>
+    </div>
   )
 }
 
@@ -189,7 +161,15 @@ function CartaoEstadoFicha({
         ? 'Sua ficha'
         : participantes.find((p) => p.usuarioId === estado.donoId)?.nomeExibicao ?? 'Jogador'
 
-  const percentual = Math.min(100, Math.round((estado.pvAtual / Math.max(1, estado.pvMaximo)) * 100))
+  const fracao = Math.min(1, Math.max(0, estado.pvAtual / Math.max(1, estado.pvMaximo)))
+
+  // Guarda o PV anterior para o número piscar na cor certa quando alguém leva dano ou é curado.
+  const [pvVisto, setPvVisto] = useState(estado.pvAtual)
+  const [mudanca, setMudanca] = useState<'dano' | 'cura' | null>(null)
+  if (pvVisto !== estado.pvAtual) {
+    setMudanca(estado.pvAtual < pvVisto ? 'dano' : 'cura')
+    setPvVisto(estado.pvAtual)
+  }
 
   async function executar(acao: () => Promise<EstadoFicha>) {
     setErro(null)
@@ -206,123 +186,137 @@ function CartaoEstadoFicha({
   }
 
   return (
-    <Paper withBorder p="md">
-      <Stack gap="sm">
-        <Group justify="space-between" align="center">
-          <Group gap="xs">
-            <Text fw={600}>{estado.nomePersonagem}</Text>
-            <Badge variant="light" color={estado.donoId === null ? 'gray' : 'violet'} size="sm">
-              {nomeDono}
-            </Badge>
-          </Group>
-          <Group gap="xs">
-            <Text fw={600} size="sm">
-              PV: {estado.pvAtual} / {estado.pvMaximo}
-            </Text>
-            {estado.pvTemporario > 0 && (
-              <Badge color="cyan" variant="light" size="sm">
-                +{estado.pvTemporario} temp
-              </Badge>
+    <li className="personagem" data-saude={saudeDe(estado.pvAtual, estado.pvMaximo)}>
+      <div className="personagem-topo">
+        <Capitular nome={estado.nomePersonagem} tinta={estado.donoId === null ? 'carvao' : undefined} />
+        <div className="personagem-quem">
+          <h3>{estado.nomePersonagem}</h3>
+          <span>{nomeDono}</span>
+          {meuPapel === 'MESTRE' && (
+            <button type="button" className="link" onClick={aoAbrirHistorico}>
+              Histórico
+            </button>
+          )}
+        </div>
+        <p className="personagem-pv">
+          <span key={estado.pvAtual} className="personagem-pv-atual" data-mudanca={mudanca ?? undefined}>
+            {estado.pvAtual}
+          </span>
+          <span>de {estado.pvMaximo} PV</span>
+        </p>
+      </div>
+
+      <div
+        className="vida"
+        role="meter"
+        aria-label={`Vida de ${estado.nomePersonagem}`}
+        aria-valuemin={0}
+        aria-valuemax={estado.pvMaximo}
+        aria-valuenow={estado.pvAtual}
+      >
+        <span style={{ transform: `scaleX(${fracao})` }} />
+      </div>
+
+      {podeEditar && (
+        <div className="personagem-golpe">
+          <NumberInput
+            aria-label="Quantidade de dano ou cura"
+            min={1}
+            value={quantia}
+            onChange={(v) => setQuantia(Math.max(1, typeof v === 'number' ? v : Number(v) || 1))}
+          />
+          <Button
+            variant="light"
+            color="vermelhao"
+            loading={ocupado}
+            onClick={() => executar(() => api.aplicarDano(mesaId, estado.fichaId, quantia))}
+          >
+            Dano
+          </Button>
+          <Button
+            variant="light"
+            color="verdete"
+            loading={ocupado}
+            onClick={() => executar(() => api.aplicarCura(mesaId, estado.fichaId, quantia))}
+          >
+            Cura
+          </Button>
+        </div>
+      )}
+
+      <dl className="personagem-recursos">
+        {estado.recursos.map((recurso) => (
+          <div key={recurso.chave}>
+            <dt>{rotuloRecurso(recurso.chave)}</dt>
+            <dd>
+              {podeEditar && (
+                <ActionIcon
+                  variant="default"
+                  aria-label={`Gastar 1 de ${rotuloRecurso(recurso.chave)}`}
+                  title="Gastar 1"
+                  disabled={ocupado || recurso.disponivel <= 0}
+                  onClick={() =>
+                    executar(() => api.alterarRecurso(mesaId, estado.fichaId, recurso.chave, recurso.gasto + 1))
+                  }
+                >
+                  <IconMinus size={16} aria-hidden />
+                </ActionIcon>
+              )}
+              <span className="personagem-conta">
+                <strong>{recurso.disponivel}</strong> de {recurso.maximo}
+              </span>
+              {podeEditar && (
+                <ActionIcon
+                  variant="default"
+                  aria-label={`Recuperar 1 de ${rotuloRecurso(recurso.chave)}`}
+                  title="Recuperar 1"
+                  disabled={ocupado || recurso.gasto <= 0}
+                  onClick={() =>
+                    executar(() => api.alterarRecurso(mesaId, estado.fichaId, recurso.chave, recurso.gasto - 1))
+                  }
+                >
+                  <IconPlus size={16} aria-hidden />
+                </ActionIcon>
+              )}
+            </dd>
+          </div>
+        ))}
+        {(podeEditar || estado.pvTemporario > 0) && (
+          <div>
+            <dt>
+              PV temporário
+              {estado.pvTemporario > 0 && <Badge color="lapis">+{estado.pvTemporario}</Badge>}
+            </dt>
+            {podeEditar && (
+              <dd>
+                <NumberInput
+                  aria-label="PV temporário"
+                  min={0}
+                  value={pvTemp}
+                  onChange={(v) => setPvTemp(Math.max(0, typeof v === 'number' ? v : Number(v) || 0))}
+                  size="xs"
+                  hideControls
+                  w={48}
+                />
+                <Button
+                  size="xs"
+                  variant="default"
+                  loading={ocupado}
+                  onClick={() => executar(() => api.definirPvTemporario(mesaId, estado.fichaId, pvTemp))}
+                >
+                  Definir
+                </Button>
+              </dd>
             )}
-            {meuPapel === 'MESTRE' && (
-              <Button size="xs" variant="subtle" onClick={aoAbrirHistorico}>
-                Histórico
-              </Button>
-            )}
-          </Group>
-        </Group>
-
-        <Progress value={percentual} color={corBarraPv(estado.pvAtual, estado.pvMaximo)} size="lg" />
-
-        {podeEditar && (
-          <Group gap="sm" align="flex-end" wrap="wrap">
-            <NumberInput
-              label="Dano / Cura"
-              min={1}
-              value={quantia}
-              onChange={(v) => setQuantia(Math.max(1, typeof v === 'number' ? v : Number(v) || 1))}
-              w={105}
-              size="xs"
-            />
-            <Button
-              size="xs"
-              color="red"
-              loading={ocupado}
-              onClick={() => executar(() => api.aplicarDano(mesaId, estado.fichaId, quantia))}
-            >
-              Dano
-            </Button>
-            <Button
-              size="xs"
-              color="green"
-              variant="light"
-              loading={ocupado}
-              onClick={() => executar(() => api.aplicarCura(mesaId, estado.fichaId, quantia))}
-            >
-              Cura
-            </Button>
-
-            <NumberInput
-              label="PV temporário"
-              min={0}
-              value={pvTemp}
-              onChange={(v) => setPvTemp(Math.max(0, typeof v === 'number' ? v : Number(v) || 0))}
-              w={110}
-              size="xs"
-            />
-            <Button
-              size="xs"
-              variant="default"
-              loading={ocupado}
-              onClick={() => executar(() => api.definirPvTemporario(mesaId, estado.fichaId, pvTemp))}
-            >
-              Definir temp
-            </Button>
-          </Group>
+          </div>
         )}
+      </dl>
 
-        {estado.recursos.length > 0 && (
-          <Stack gap="xs">
-            {estado.recursos.map((recurso) => (
-              <Group key={recurso.chave} justify="space-between" align="center">
-                <Text size="sm" tt="capitalize">
-                  {rotuloRecurso(recurso.chave)}: <strong>{recurso.disponivel}</strong> / {recurso.maximo}
-                </Text>
-                {podeEditar && (
-                  <Group gap="xs">
-                    <Button
-                      size="xs"
-                      variant="default"
-                      disabled={ocupado || recurso.disponivel <= 0}
-                      onClick={() =>
-                        executar(() => api.alterarRecurso(mesaId, estado.fichaId, recurso.chave, recurso.gasto + 1))
-                      }
-                    >
-                      Gastar (-1)
-                    </Button>
-                    <Button
-                      size="xs"
-                      variant="light"
-                      disabled={ocupado || recurso.gasto <= 0}
-                      onClick={() =>
-                        executar(() => api.alterarRecurso(mesaId, estado.fichaId, recurso.chave, recurso.gasto - 1))
-                      }
-                    >
-                      Recuperar (+1)
-                    </Button>
-                  </Group>
-                )}
-              </Group>
-            ))}
-          </Stack>
-        )}
-
-        {erro && (
-          <Text c="red" size="xs">
-            {erro}
-          </Text>
-        )}
-      </Stack>
-    </Paper>
+      {erro && (
+        <Text c="vermelhao" size="sm" role="alert">
+          {erro}
+        </Text>
+      )}
+    </li>
   )
 }

@@ -1,0 +1,51 @@
+/* Lista de fichas, histórico e o editor. */
+.ficha > .capitular { flex: none; width: 56px; height: 56px; }
+.ficha-quem { flex: 1; min-width: 0; line-height: 1.35; }
+.ficha-quem h3 { font-size: var(--text-lg); font-weight: 700; line-height: 1.25; }
+.ficha-quem span { color: var(--color-muted); font-size: var(--text-sm); }
+.ficha-recursos { display: flex; gap: var(--space-lg); }
+.ficha-recursos dt { color: var(--color-muted); font-size: var(--text-xs); }
+.ficha-recursos dd { font-size: var(--text-lg); font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.ficha-acoes { display: flex; gap: var(--space-xs); }
+
+.linhas > .registro { align-items: flex-start; }
+.registro > .mantine-Badge-root { flex: none; min-width: 84px; margin-top: var(--space-3xs); }
+.registro-texto { flex: 1; min-width: 0; }
+.registro-texto strong { display: inline-block; }
+.registro-texto strong::first-letter { text-transform: uppercase; }
+.registro-autor { display: grid; justify-items: end; color: var(--color-muted); font-size: var(--text-sm); line-height: 1.35; }
+
+.editor-topo { display: grid; grid-template-columns: 88px repeat(auto-fit, minmax(160px, 1fr)); gap: var(--space-md) var(--space-lg); align-items: end; }
+.editor-topo > .capitular { height: 88px; }
+.secao-ficha { display: grid; gap: var(--space-md); padding-top: var(--space-lg); border-top: 1px solid var(--color-rule); }
+.secao-ficha h3 { font-family: var(--font-display); font-weight: 600; font-size: var(--text-secao); line-height: 1; }
+.atributos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr)); gap: var(--space-sm); }
+.atributo { display: grid; justify-items: center; gap: var(--space-xs); max-width: 220px; padding: var(--space-sm); border-radius: var(--radius-card); background: var(--color-paper-3); text-align: center; }
+.atributo label { color: var(--color-ink-2); font-size: var(--text-sm); font-weight: 600; }
+.atributo output { color: var(--color-ouro); font-family: var(--font-display); font-weight: 600; font-size: 3rem; line-height: 0.9; }
+.atributo > span { color: var(--color-muted); font-size: var(--text-xs); line-height: 1.3; }
+.atributo .mantine-NumberInput-root { width: 84px; }
+.valores { display: flex; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); }
+.valores dt { color: var(--color-muted); font-size: var(--text-sm); }
+.valores dd { font-family: var(--font-display); font-weight: 600; font-size: 2.4rem; line-height: 1; }
+.pericias { columns: 3 240px; column-gap: var(--space-xl); }
+.pericias li { display: flex; align-items: center; gap: var(--space-sm); min-height: 36px; border-bottom: 1px solid var(--color-rule); break-inside: avoid; font-size: var(--text-sm); }
+.pericias li > span:nth-child(2) { flex: 1; }
+.pericias strong { font-size: var(--text-md); font-variant-numeric: tabular-nums; }
+.pericia-marcas { display: flex; gap: var(--space-xs); }
+.editor-rodape { position: sticky; bottom: 0; z-index: 1; display: flex; justify-content: flex-end; gap: var(--space-sm); padding-block: var(--space-md); border-top: 1px solid var(--color-rule); background: var(--color-paper-2); }
+
+@media (max-width: 40rem) {
+  .ficha { flex-wrap: wrap; }
+  .ficha-quem { flex-basis: calc(100% - 56px - var(--space-md)); }
+  .ficha-recursos { flex: 1; }
+  .linhas > .registro { flex-wrap: wrap; gap: var(--space-xs) var(--space-sm); }
+  .registro-autor { flex-basis: 100%; justify-items: start; }
+  .editor-topo { grid-template-columns: 64px minmax(0, 1fr); }
+  .editor-topo > .capitular { height: 64px; }
+  .editor-topo > .ficha-recursos { grid-column: 1 / -1; }
+  .atributos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xs); }
+  .atributo { padding: var(--space-sm) var(--space-2xs); }
+  .atributo label { font-size: var(--text-xs); }
+  .atributo .mantine-NumberInput-root { width: 76px; }
+}

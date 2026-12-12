@@ -3,14 +3,12 @@ import {
   Anchor,
   Badge,
   Button,
-  Card,
   Center,
   FileInput,
   Group,
   List,
   Loader,
   Modal,
-  Paper,
   Stack,
   Tabs,
   Text,
@@ -20,6 +18,8 @@ import {
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, ErroApi, type ErroDeDefinicao, type ImpactoNaFicha, type SistemaResumo } from '../api.ts'
+import { Capitular } from '../componentes/Capitular.tsx'
+import { tintaNaFila } from '../componentes/pigmentos.ts'
 
 const LINK_FORMATO = 'https://github.com/anthonygpm/grimorium/blob/main/docs/formato-sistema.md'
 
@@ -87,24 +87,26 @@ export function TelaSistemas() {
   const ordenados = [...sistemas.filter((s) => !s.arquivado), ...sistemas.filter((s) => s.arquivado)]
 
   return (
-    <Stack gap="md">
-      <Group justify="space-between" align="center">
+    <>
+      <div className="cabeca">
         <div>
-          <Title order={2}>Sistemas</Title>
-          <Text c="dimmed" size="sm">
+          <Title order={2} className="titulo">
+            Sistemas
+          </Title>
+          <Text c="dimmed">
             Sistemas importados ficam disponíveis para todos. Só quem importou pode atualizar ou arquivar.
           </Text>
         </div>
         <Button onClick={() => setModal({ sistema: null })}>Importar sistema</Button>
-      </Group>
+      </div>
 
       {aviso && (
-        <Alert color="green" withCloseButton onClose={() => setAviso(null)}>
+        <Alert color="verdete" withCloseButton onClose={() => setAviso(null)}>
           {aviso}
         </Alert>
       )}
       {erro && (
-        <Alert color="red" withCloseButton onClose={() => setErro(null)}>
+        <Alert color="vermelhao" withCloseButton onClose={() => setErro(null)}>
           {erro}
         </Alert>
       )}
@@ -114,59 +116,60 @@ export function TelaSistemas() {
           <Loader />
         </Center>
       ) : (
-        <Stack gap="sm">
-          {ordenados.map((sistema) => (
-            <Card key={sistema.id} withBorder padding="md" opacity={sistema.arquivado ? 0.65 : 1}>
-              <Group justify="space-between" align="flex-start" wrap="wrap" gap="sm">
-                <Stack gap={4} style={{ flex: 1, minWidth: 240 }}>
-                  <Group gap="xs">
-                    <Text fw={600}>{sistema.nome}</Text>
-                    {sistema.embutido && (
-                      <Badge size="sm" variant="light" color="gray">
-                        Vem com o Grimorium
-                      </Badge>
-                    )}
-                    {sistema.meu && (
-                      <Badge size="sm" variant="light" color="violet">
-                        Importado por você
-                      </Badge>
-                    )}
-                    {sistema.arquivado && (
-                      <Badge size="sm" variant="light" color="yellow">
-                        Arquivado
-                      </Badge>
-                    )}
-                  </Group>
-                  <Text size="xs" c="dimmed">
-                    id <code>{sistema.id}</code> · versão {sistema.versao}
-                    {!sistema.embutido && sistema.autorNome && !sistema.meu && ` · importado por ${sistema.autorNome}`}
-                  </Text>
-                  {sistema.descricao && <Text size="sm">{sistema.descricao}</Text>}
-                </Stack>
-                <Group gap="xs">
-                  <Button size="xs" variant="subtle" onClick={() => baixarJson(sistema)}>
-                    Baixar JSON
-                  </Button>
-                  {sistema.meu && (
-                    <>
-                      <Button size="xs" variant="light" onClick={() => setModal({ sistema })}>
-                        Atualizar
-                      </Button>
-                      <Button
-                        size="xs"
-                        variant="default"
-                        loading={arquivando === sistema.id}
-                        onClick={() => alternarArquivado(sistema)}
-                      >
-                        {sistema.arquivado ? 'Desarquivar' : 'Arquivar'}
-                      </Button>
-                    </>
+        <ul className="sistemas">
+          {ordenados.map((sistema, indice) => (
+            <li key={sistema.id} className="sistema" data-arquivado={sistema.arquivado || undefined}>
+              <Capitular nome={sistema.nome} tinta={sistema.arquivado ? 'carvao' : tintaNaFila(indice, ordenados.length)} />
+              <div className="sistema-texto">
+                <div className="sistema-nome">
+                  <h3>{sistema.nome}</h3>
+                  {sistema.embutido && <Badge color="pedra">Vem com o Grimorium</Badge>}
+                  {sistema.meu && <Badge color="ouro">Importado por você</Badge>}
+                  {sistema.arquivado && <Badge color="ambar">Arquivado</Badge>}
+                </div>
+                {sistema.descricao && <p>{sistema.descricao}</p>}
+                <dl className="sistema-dados">
+                  <div>
+                    <dt>Id</dt>
+                    <dd>
+                      <code>{sistema.id}</code>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Versão</dt>
+                    <dd>{sistema.versao}</dd>
+                  </div>
+                  {!sistema.embutido && sistema.autorNome && !sistema.meu && (
+                    <div>
+                      <dt>Importado por</dt>
+                      <dd>{sistema.autorNome}</dd>
+                    </div>
                   )}
-                </Group>
-              </Group>
-            </Card>
+                </dl>
+              </div>
+              <div className="sistema-acoes">
+                {sistema.meu && (
+                  <>
+                    <Button size="xs" variant="light" onClick={() => setModal({ sistema })}>
+                      Atualizar
+                    </Button>
+                    <Button
+                      size="xs"
+                      variant="default"
+                      loading={arquivando === sistema.id}
+                      onClick={() => alternarArquivado(sistema)}
+                    >
+                      {sistema.arquivado ? 'Desarquivar' : 'Arquivar'}
+                    </Button>
+                  </>
+                )}
+                <Button size="xs" variant="subtle" onClick={() => baixarJson(sistema)}>
+                  Baixar JSON
+                </Button>
+              </div>
+            </li>
           ))}
-        </Stack>
+        </ul>
       )}
 
       {/* Montado só quando aberto: cada abertura começa do zero. */}
@@ -181,7 +184,7 @@ export function TelaSistemas() {
           }}
         />
       )}
-    </Stack>
+    </>
   )
 }
 
@@ -274,7 +277,7 @@ function ModalJsonSistema({ sistema, aoFechar, aoConcluir }: ModalProps) {
             />
             {arquivo && texto && (
               <Text size="xs" c="dimmed" mt={4}>
-                Arquivo lido. Para ajustar algo antes de enviar, use a aba "Colar JSON".
+                Arquivo lido. Para ajustar algo antes de enviar, use a aba “Colar JSON”.
               </Text>
             )}
           </Tabs.Panel>
@@ -290,13 +293,13 @@ function ModalJsonSistema({ sistema, aoFechar, aoConcluir }: ModalProps) {
               autosize
               minRows={10}
               maxRows={18}
-              styles={{ input: { fontFamily: 'monospace', fontSize: 12 } }}
+              classNames={{ input: 'campo-codigo' }}
             />
           </Tabs.Panel>
         </Tabs>
 
         {erro && impactos.length === 0 && (
-          <Alert color="red" title={erro}>
+          <Alert color="vermelhao" title={erro}>
             {erros.length > 0 && (
               <List size="sm" spacing={2}>
                 {erros.map((item, i) => (
@@ -310,13 +313,13 @@ function ModalJsonSistema({ sistema, aoFechar, aoConcluir }: ModalProps) {
         )}
 
         {impactos.length > 0 && (
-          <Alert color="yellow" title={erro ?? 'Confirme a atualização'}>
+          <Alert color="ambar" title={erro ?? 'Confirme a atualização'}>
             <Stack gap="xs">
               <Text size="sm">
                 Estes valores saem das fichas e o campo volta ao padrão. A mudança fica no histórico de cada ficha.
               </Text>
               {impactos.map((impacto) => (
-                <Paper key={impacto.fichaId} withBorder p="xs">
+                <div key={impacto.fichaId}>
                   <Text size="sm" fw={600}>
                     {impacto.fichaNome}{' '}
                     <Text span size="xs" c="dimmed">
@@ -326,11 +329,11 @@ function ModalJsonSistema({ sistema, aoFechar, aoConcluir }: ModalProps) {
                   <List size="sm" spacing={2}>
                     {impacto.campos.map((campo) => (
                       <List.Item key={campo.chave}>
-                        <code>{campo.chave}</code> = {campo.valorAtual ?? 'vazio'} — {campo.motivo}
+                        <code>{campo.chave}</code> = {campo.valorAtual ?? 'vazio'} ({campo.motivo})
                       </List.Item>
                     ))}
                   </List>
-                </Paper>
+                </div>
               ))}
             </Stack>
           </Alert>
@@ -341,7 +344,7 @@ function ModalJsonSistema({ sistema, aoFechar, aoConcluir }: ModalProps) {
             Cancelar
           </Button>
           {impactos.length > 0 ? (
-            <Button color="yellow" loading={enviando} onClick={() => enviar(true)}>
+            <Button color="ambar" loading={enviando} onClick={() => enviar(true)}>
               Confirmar atualização
             </Button>
           ) : (

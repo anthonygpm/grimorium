@@ -10,9 +10,12 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/grenze-gotisch": "^5.3.1",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
     "@mantine/core": "^9.9.0",
     "@mantine/form": "^9.9.0",
     "@mantine/hooks": "^9.9.0",
+    "@tabler/icons-react": "^3.57.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

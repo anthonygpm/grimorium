@@ -1,4 +1,4 @@
-import { Alert, Badge, Button, Center, Group, Loader, Modal, Paper, Stack, Text } from '@mantine/core'
+import { Alert, Badge, Button, Center, Group, Loader, Modal, Stack, Text } from '@mantine/core'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, ErroApi, type RegistroAlteracaoFicha, type TipoAlteracaoFicha } from '../api.ts'
@@ -11,11 +11,11 @@ interface Props {
 }
 
 const ROTULO_TIPO: Record<TipoAlteracaoFicha, { cor: string; texto: string }> = {
-  PV: { cor: 'red', texto: 'PV' },
-  PV_TEMPORARIO: { cor: 'cyan', texto: 'PV temp' },
-  RECURSO: { cor: 'violet', texto: 'Recurso' },
-  VALOR_BASE: { cor: 'blue', texto: 'Valor base' },
-  FICHA: { cor: 'gray', texto: 'Ficha' },
+  PV: { cor: 'vermelhao', texto: 'PV' },
+  PV_TEMPORARIO: { cor: 'lapis', texto: 'PV temp' },
+  RECURSO: { cor: 'murice', texto: 'Recurso' },
+  VALOR_BASE: { cor: 'verdete', texto: 'Valor base' },
+  FICHA: { cor: 'pedra', texto: 'Ficha' },
 }
 
 function formatarDataHora(iso: string): string {
@@ -83,7 +83,7 @@ export function ModalHistoricoFicha({ mesaId, fichaId, nomePersonagem, aoFechar 
     <Modal
       opened={fichaId !== null}
       onClose={aoFechar}
-      title={`Histórico de alterações — ${nomePersonagem}`}
+      title={`Histórico de ${nomePersonagem}`}
       size="lg"
     >
       <Stack gap="sm">
@@ -104,7 +104,7 @@ export function ModalHistoricoFicha({ mesaId, fichaId, nomePersonagem, aoFechar 
           </Center>
         )}
 
-        {erro && <Alert color="red">{erro}</Alert>}
+        {erro && <Alert color="vermelhao">{erro}</Alert>}
 
         {!carregando && !erro && registros.length === 0 && (
           <Text c="dimmed" size="sm">
@@ -113,44 +113,33 @@ export function ModalHistoricoFicha({ mesaId, fichaId, nomePersonagem, aoFechar 
         )}
 
         {!carregando && registros.length > 0 && (
-          <Stack gap="xs">
+          <ul className="linhas">
             {registros.map((reg) => {
               const selo = ROTULO_TIPO[reg.tipo]
-              const mudanca =
-                reg.valorAnterior !== null && reg.valorNovo !== null
-                  ? `${reg.valorAnterior} → ${reg.valorNovo}`
-                  : (reg.valorNovo ?? reg.valorAnterior ?? '')
               return (
-                <Paper key={reg.id} withBorder p="xs">
-                  <Stack gap={4}>
-                    <Group justify="space-between" wrap="wrap">
-                      <Group gap="xs">
-                        <Badge size="xs" color={selo.cor} variant="light">
-                          {selo.texto}
-                        </Badge>
-                        <Text size="sm" fw={600}>
-                          {reg.campo}
-                        </Text>
-                        {mudanca && (
-                          <Text size="sm" c="dimmed">
-                            {mudanca}
-                          </Text>
-                        )}
-                      </Group>
-                      <Text size="xs" c="dimmed">
-                        {reg.autorNome} • {formatarDataHora(reg.ocorridoEm)}
-                      </Text>
-                    </Group>
-                    {reg.detalhe && (
-                      <Text size="xs" c="dimmed">
-                        {reg.detalhe}
-                      </Text>
-                    )}
-                  </Stack>
-                </Paper>
+                <li key={reg.id} className="registro">
+                  <Badge color={selo.cor}>{selo.texto}</Badge>
+                  <div className="registro-texto">
+                    <p>
+                      <strong>{reg.campo.replaceAll('_', ' ')}</strong>{' '}
+                      {reg.valorAnterior !== null && reg.valorNovo !== null ? (
+                        <>
+                          de {reg.valorAnterior} para {reg.valorNovo}
+                        </>
+                      ) : (
+                        (reg.valorNovo ?? reg.valorAnterior)
+                      )}
+                    </p>
+                    {reg.detalhe && <p className="apagado">{reg.detalhe}</p>}
+                  </div>
+                  <div className="registro-autor">
+                    <span>{reg.autorNome}</span>
+                    <time dateTime={reg.ocorridoEm}>{formatarDataHora(reg.ocorridoEm)}</time>
+                  </div>
+                </li>
               )
             })}
-          </Stack>
+          </ul>
         )}
       </Stack>
     </Modal>

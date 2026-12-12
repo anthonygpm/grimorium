@@ -69,7 +69,7 @@ export default function App() {
 
   if (sessao.tipo === 'verificando' || (sessao.tipo === 'logado' && convitePendente !== null)) {
     return (
-      <Center mih="100vh">
+      <Center mih="100dvh">
         <Loader />
       </Center>
     )

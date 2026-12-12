@@ -1,18 +1,5 @@
-import {
-  Alert,
-  Badge,
-  Button,
-  Card,
-  Center,
-  Container,
-  Group,
-  Loader,
-  Paper,
-  Stack,
-  Text,
-  TextInput,
-  Title,
-} from '@mantine/core'
+import { Alert, Button, Center, Group, Loader, Stack, Text, TextInput } from '@mantine/core'
+import { IconBook2, IconChevronLeft, IconHexagon, IconShield, IconSwords, IconUsers } from '@tabler/icons-react'
 import { useCallback, useEffect, useState } from 'react'
 
 import {
@@ -29,6 +16,8 @@ import { PainelEncontro } from '../componentes/PainelEncontro.tsx'
 import { PainelEstadoFichas } from '../componentes/PainelEstadoFichas.tsx'
 import { PainelFichas } from '../ficha/PainelFichas.tsx'
 import { PainelRolagens } from '../componentes/PainelRolagens.tsx'
+import { Capitular } from '../componentes/Capitular.tsx'
+import { BandejaDeDados } from '../dados/BandejaDeDados.tsx'
 import { type EventoDaMesa, type StatusConexao } from '../ws/stomp.ts'
 import { useMesaTempoReal } from '../ws/useMesaTempoReal.ts'
 
@@ -39,12 +28,25 @@ interface Props {
   aoSerRemovido?: (mensagem: string) => void
 }
 
-const BADGE_CONEXAO: Record<StatusConexao, { cor: string; texto: string }> = {
-  conectado: { cor: 'green', texto: 'Ao vivo' },
-  conectando: { cor: 'gray', texto: 'Conectando...' },
-  reconectando: { cor: 'yellow', texto: 'Reconectando...' },
-  desconectado: { cor: 'red', texto: 'Offline' },
+const TEXTO_CONEXAO: Record<StatusConexao, string> = {
+  conectado: 'Ao vivo',
+  conectando: 'Conectando…',
+  reconectando: 'Reconectando…',
+  desconectado: 'Offline',
 }
+
+type Aba = 'combate' | 'grupo' | 'dados' | 'fichas' | 'jogadores'
+
+// No computador, combate e dados ficam sempre à vista; no celular, cada um é uma aba.
+const ABAS: { aba: Aba; texto: string; Icone: typeof IconSwords; soNoCelular?: boolean }[] = [
+  { aba: 'combate', texto: 'Combate', Icone: IconSwords, soNoCelular: true },
+  { aba: 'grupo', texto: 'Grupo', Icone: IconShield },
+  { aba: 'dados', texto: 'Dados', Icone: IconHexagon, soNoCelular: true },
+  { aba: 'fichas', texto: 'Fichas', Icone: IconBook2 },
+  { aba: 'jogadores', texto: 'Jogadores', Icone: IconUsers },
+]
+
+const TEMPO_DO_AVISO_MS = 5500
 
 export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) {
   const [mesa, setMesa] = useState<MesaDetalhe | null>(null)
@@ -58,6 +60,19 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
   const [rolagens, setRolagens] = useState<Rolagem[]>([])
   const [carregandoRolagens, setCarregandoRolagens] = useState(true)
 
+  const [aba, setAba] = useState<Aba>('grupo')
+  // A rolagem que acabou de cair na mesa: é ela que gira na bandeja.
+  const [aoVivo, setAoVivo] = useState<Rolagem | null>(null)
+  const [avisoVisivel, setAvisoVisivel] = useState(false)
+
+  useEffect(() => {
+    if (!aoVivo) {
+      return
+    }
+    const temporizador = window.setTimeout(() => setAvisoVisivel(false), TEMPO_DO_AVISO_MS)
+    return () => window.clearTimeout(temporizador)
+  }, [aoVivo])
+
   const atualizarEstadoNaLista = useCallback((atualizado: EstadoFicha) => {
     setEstados((atuais) => {
       const existe = atuais.some((item) => item.fichaId === atualizado.fichaId)
@@ -70,6 +85,9 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
 
   const adicionarRolagemNoHistorico = useCallback((nova: Rolagem) => {
     setRolagens((atuais) => (atuais.some((item) => item.id === nova.id) ? atuais : [nova, ...atuais]))
+    // Quem rolou recebe a resposta da API e o evento da mesa: a segunda chegada não gira de novo.
+    setAoVivo((atual) => (atual?.id === nova.id ? atual : nova))
+    setAvisoVisivel(true)
   }, [])
 
   const atualizarRolagemNoHistorico = useCallback((atualizada: Rolagem) => {
@@ -78,6 +96,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
 
   const removerRolagemDoHistorico = useCallback((rolagemId: string) => {
     setRolagens((atuais) => atuais.filter((item) => item.id !== rolagemId))
+    setAoVivo((atual) => (atual?.id === rolagemId ? null : atual))
   }, [])
 
   const aoReceberEvento = useCallback(
@@ -126,7 +145,6 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
   )
 
   const statusConexao = useMesaTempoReal(mesaId, aoReceberEvento)
-  const seloConexao = BADGE_CONEXAO[statusConexao]
 
   const [convite, setConvite] = useState<ConviteInfo | null>(null)
   const [carregandoConvite, setCarregandoConvite] = useState(false)
@@ -147,6 +165,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
     setEstados([])
     setEncontroEstado({ ativo: false, encontro: null })
     setRolagens([])
+    setAoVivo(null)
     api
       .estadosDaMesa(mesaId)
       .then((lista) => {
@@ -288,172 +307,223 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
   const linkConvite =
     convite?.ativo && convite.token ? `${window.location.origin}/?convite=${convite.token}` : null
 
+  const daVez = encontroEstado.encontro?.combatentes.find((c) => c.turnoAtual) ?? null
+
   return (
-    <Container size="md" py="xl">
-      <Stack gap="lg">
-        <Group justify="space-between">
-          <Button variant="subtle" onClick={aoVoltar}>
-            ← Minhas mesas
-          </Button>
-        </Group>
-
-        {carregando && (
-          <Center py="xl">
-            <Loader />
-          </Center>
-        )}
-
-        {erro && (
-          <Alert color="red" title="Não foi possível abrir a mesa">
-            {erro}
-          </Alert>
-        )}
-
+    <div className="mesa" data-aba={aba}>
+      <header className="mesa-topo">
+        <button type="button" className="mesa-voltar" onClick={aoVoltar}>
+          <IconChevronLeft size={20} aria-hidden />
+          Minhas mesas
+        </button>
         {mesa && (
           <>
-            <Card withBorder shadow="sm" padding="lg">
-              <Stack gap="xs">
-                <Group justify="space-between" align="flex-start">
-                  <div>
-                    <Title order={2}>{mesa.nome}</Title>
-                    <Text c="dimmed" size="sm">
-                      Sistema: {rotuloSistema(mesa.sistema)}
-                    </Text>
-                  </div>
-                  <Group gap="xs">
-                    <Badge color={seloConexao.cor} variant="dot">
-                      {seloConexao.texto}
-                    </Badge>
-                    <Badge color={mesa.meuPapel === 'MESTRE' ? 'violet' : 'blue'}>
-                      {mesa.meuPapel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                    </Badge>
-                  </Group>
-                </Group>
-              </Stack>
-            </Card>
-
-            {mesa.meuPapel === 'MESTRE' && (
-              <Card withBorder shadow="sm" padding="lg">
-                <Stack gap="sm">
-                  <Title order={4}>Convite por link</Title>
-                  {erroConvite && (
-                    <Text c="red" size="sm">
-                      {erroConvite}
-                    </Text>
-                  )}
-                  {linkConvite ? (
-                    <>
-                      <Text c="dimmed" size="sm">
-                        Envie este link para os jogadores entrarem na mesa:
-                      </Text>
-                      <TextInput value={linkConvite} readOnly onFocus={(e) => e.currentTarget.select()} />
-                      <Group gap="xs">
-                        <Button onClick={() => copiarLink(linkConvite)}>
-                          {copiado ? 'Copiado!' : 'Copiar link'}
-                        </Button>
-                        <Button variant="light" onClick={gerarNovoConvite} loading={carregandoConvite}>
-                          Gerar novo link
-                        </Button>
-                        <Button
-                          color="red"
-                          variant="light"
-                          onClick={revogarConvite}
-                          loading={carregandoConvite}
-                        >
-                          Revogar
-                        </Button>
-                      </Group>
-                    </>
-                  ) : (
-                    <Group justify="space-between" align="center">
-                      <Text c="dimmed" size="sm">
-                        Nenhum link de convite ativo no momento.
-                      </Text>
-                      <Button onClick={gerarNovoConvite} loading={carregandoConvite}>
-                        Gerar link de convite
-                      </Button>
-                    </Group>
-                  )}
-                </Stack>
-              </Card>
-            )}
-
-            <PainelEncontro
-              mesaId={mesaId}
-              meuPapel={mesa.meuPapel}
-              estados={estados}
-              encontroEstado={encontroEstado}
-              carregando={carregandoEncontro}
-              aoAtualizarEncontro={setEncontroEstado}
-            />
-
-            <PainelFichas
-              mesaId={mesaId}
-              sistema={mesa.sistema}
-              usuarioId={usuarioId}
-              meuPapel={mesa.meuPapel}
-              participantes={mesa.participantes}
-            />
-
-            <PainelEstadoFichas
-              mesaId={mesaId}
-              usuarioId={usuarioId}
-              meuPapel={mesa.meuPapel}
-              participantes={mesa.participantes}
-              estados={estados}
-              carregando={carregandoEstados}
-              aoAtualizarEstado={atualizarEstadoNaLista}
-            />
-
-            <PainelRolagens
-              mesaId={mesaId}
-              usuarioId={usuarioId}
-              meuPapel={mesa.meuPapel}
-              estados={estados}
-              rolagens={rolagens}
-              carregando={carregandoRolagens}
-              aoRegistrarRolagem={adicionarRolagemNoHistorico}
-              aoAtualizarRolagem={atualizarRolagemNoHistorico}
-              aoRemoverRolagem={removerRolagemDoHistorico}
-            />
-
-            <Card withBorder shadow="sm" padding="lg">
-              <Stack gap="sm">
-                <Title order={4}>Participantes ({mesa.participantes.length})</Title>
-                {erroParticipante && (
-                  <Text c="red" size="sm">
-                    {erroParticipante}
-                  </Text>
-                )}
-                {mesa.participantes.map((participante) => (
-                  <Paper key={participante.usuarioId} withBorder p="sm">
-                    <Group justify="space-between">
-                      <Text fw={500}>{participante.nomeExibicao}</Text>
-                      <Group gap="xs">
-                        <Badge variant="light" color={participante.papel === 'MESTRE' ? 'violet' : 'blue'}>
-                          {participante.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                        </Badge>
-                        {mesa.meuPapel === 'MESTRE' && participante.papel === 'JOGADOR' && (
-                          <Button
-                            size="xs"
-                            color="red"
-                            variant="subtle"
-                            loading={removendoId === participante.usuarioId}
-                            onClick={() => removerJogador(participante.usuarioId)}
-                          >
-                            Remover
-                          </Button>
-                        )}
-                      </Group>
-                    </Group>
-                  </Paper>
-                ))}
-              </Stack>
-            </Card>
-
+            <h1 className="titulo mesa-nome">{mesa.nome}</h1>
+            <dl className="mesa-dados">
+              <div>
+                <dt>Sistema</dt>
+                <dd>{rotuloSistema(mesa.sistema)}</dd>
+              </div>
+              <div>
+                <dt>Você é</dt>
+                <dd>{mesa.meuPapel === 'MESTRE' ? 'Mestre' : 'Jogador'}</dd>
+              </div>
+              <div>
+                <dt>Conexão</dt>
+                <dd className="conexao" data-status={statusConexao} role="status">
+                  {TEXTO_CONEXAO[statusConexao]}
+                </dd>
+              </div>
+            </dl>
           </>
         )}
-      </Stack>
-    </Container>
+      </header>
+
+      {carregando && (
+        <Center py="xl">
+          <Loader />
+        </Center>
+      )}
+
+      {erro && (
+        <Alert color="vermelhao" title="Não foi possível abrir a mesa">
+          {erro}
+        </Alert>
+      )}
+
+      {mesa && (
+        <>
+          {encontroEstado.encontro && daVez && (
+            <button type="button" className="vez" onClick={() => setAba('combate')}>
+              <Capitular nome={daVez.nome} tinta={daVez.npc ? 'carvao' : undefined} />
+              <span>
+                Vez de <strong>{daVez.nome}</strong>
+              </span>
+              <span className="vez-rodada">Rodada {encontroEstado.encontro.rodada}</span>
+            </button>
+          )}
+
+          <div className="mesa-corpo">
+            <div className="mesa-principal">
+              <section className="mesa-combate" data-secao="combate" aria-label="Combate">
+                <PainelEncontro
+                  mesaId={mesaId}
+                  meuPapel={mesa.meuPapel}
+                  estados={estados}
+                  encontroEstado={encontroEstado}
+                  carregando={carregandoEncontro}
+                  aoAtualizarEncontro={setEncontroEstado}
+                />
+              </section>
+
+              <nav className="abas" aria-label="Partes da mesa">
+                {ABAS.map(({ aba: alvo, texto, Icone, soNoCelular }) => (
+                  <button
+                    key={alvo}
+                    type="button"
+                    data-alvo={alvo}
+                    data-so-celular={soNoCelular || undefined}
+                    aria-current={aba === alvo ? 'true' : undefined}
+                    onClick={() => setAba(alvo)}
+                  >
+                    <Icone size={22} stroke={1.75} aria-hidden />
+                    {texto}
+                  </button>
+                ))}
+              </nav>
+
+              <section data-secao="grupo" aria-label="Grupo">
+                <PainelEstadoFichas
+                  mesaId={mesaId}
+                  usuarioId={usuarioId}
+                  meuPapel={mesa.meuPapel}
+                  participantes={mesa.participantes}
+                  estados={estados}
+                  carregando={carregandoEstados}
+                  aoAtualizarEstado={atualizarEstadoNaLista}
+                />
+              </section>
+
+              <section data-secao="fichas" aria-label="Fichas">
+                <PainelFichas
+                  mesaId={mesaId}
+                  sistema={mesa.sistema}
+                  usuarioId={usuarioId}
+                  meuPapel={mesa.meuPapel}
+                  participantes={mesa.participantes}
+                />
+              </section>
+
+              <section data-secao="jogadores" aria-label="Jogadores">
+                <Stack gap="xl">
+                  {mesa.meuPapel === 'MESTRE' && (
+                    <div className="convite">
+                      <h2 className="subtitulo">Convite por link</h2>
+                      {erroConvite && (
+                        <Text c="vermelhao" size="sm" role="alert">
+                          {erroConvite}
+                        </Text>
+                      )}
+                      {linkConvite ? (
+                        <>
+                          <p>Envie este link para os jogadores entrarem na mesa:</p>
+                          <div className="convite-link">
+                            <TextInput
+                              aria-label="Link de convite"
+                              value={linkConvite}
+                              readOnly
+                              onFocus={(e) => e.currentTarget.select()}
+                            />
+                            <Button onClick={() => copiarLink(linkConvite)}>
+                              {copiado ? 'Copiado!' : 'Copiar link'}
+                            </Button>
+                          </div>
+                          <Group gap="xs">
+                            <Button size="xs" variant="default" onClick={gerarNovoConvite} loading={carregandoConvite}>
+                              Gerar novo link
+                            </Button>
+                            <Button
+                              size="xs"
+                              color="vermelhao"
+                              variant="subtle"
+                              onClick={revogarConvite}
+                              loading={carregandoConvite}
+                            >
+                              Revogar
+                            </Button>
+                          </Group>
+                        </>
+                      ) : (
+                        <>
+                          <p>Nenhum link de convite ativo no momento.</p>
+                          <div>
+                            <Button onClick={gerarNovoConvite} loading={carregandoConvite}>
+                              Gerar link de convite
+                            </Button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  <div>
+                    <h2 className="subtitulo">Participantes ({mesa.participantes.length})</h2>
+                    {erroParticipante && (
+                      <Text c="vermelhao" size="sm" role="alert">
+                        {erroParticipante}
+                      </Text>
+                    )}
+                    <ul className="linhas">
+                      {mesa.participantes.map((participante) => (
+                        <li key={participante.usuarioId} className="participante">
+                          <Capitular nome={participante.nomeExibicao} />
+                          <div>
+                            <strong>{participante.nomeExibicao}</strong>
+                            <span>{participante.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}</span>
+                          </div>
+                          {mesa.meuPapel === 'MESTRE' && participante.papel === 'JOGADOR' && (
+                            <Button
+                              size="xs"
+                              color="vermelhao"
+                              variant="subtle"
+                              loading={removendoId === participante.usuarioId}
+                              onClick={() => removerJogador(participante.usuarioId)}
+                            >
+                              Remover
+                            </Button>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </Stack>
+              </section>
+            </div>
+
+            <aside className="mesa-rolagens" data-secao="dados" aria-label="Rolagens">
+              <PainelRolagens
+                mesaId={mesaId}
+                usuarioId={usuarioId}
+                meuPapel={mesa.meuPapel}
+                estados={estados}
+                rolagens={rolagens}
+                aoVivoId={aoVivo?.id ?? null}
+                carregando={carregandoRolagens}
+                aoRegistrarRolagem={adicionarRolagemNoHistorico}
+                aoAtualizarRolagem={atualizarRolagemNoHistorico}
+                aoRemoverRolagem={removerRolagemDoHistorico}
+              />
+            </aside>
+          </div>
+
+          {/* No celular, quem está em outra aba também vê o dado cair. */}
+          {aoVivo && avisoVisivel && aba !== 'dados' && (
+            <button type="button" className="aviso-dado" aria-label="Ver rolagens" onClick={() => setAba('dados')}>
+              <BandejaDeDados rolagem={aoVivo} animar compacta />
+            </button>
+          )}
+        </>
+      )}
+    </div>
   )
 }

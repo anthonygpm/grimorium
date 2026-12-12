@@ -1,0 +1,124 @@
+/* Hallmark · shape: app screen · genre: editorial · theme: Vellum (by request) · redesign: full
+ * nav: wordmark, two destinations and the account; inside a table, the section tabs, at the thumb on a phone · signature: a real 3D die that spins live for the whole table · states: loading, empty, error, full · vellum: iron-gall ink, reversed
+ * axes: dark/blackletter/warm · posture: committed, near-neutral ink is the surface and gold marks whose turn it is · contrast: pass · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R4 V4 · weakest: H, six equal stacked panels; the turn, the party and the dice now lead and the rest sits behind tabs */
+/* Hallmark · answered: 3 the 4px double gold edge is the gilded gutter between an illuminated initial and its text · 25 one-line empty note in a 400px tray */
+@import url("./tokens.css");
+@import url("./mesa.css");
+@import url("./ficha.css");
+@import url("./mantine.css");
+
+*, *::before, *::after { box-sizing: border-box; }
+html, body { overflow-x: clip; }
+html { scrollbar-color: var(--color-rule-forte) var(--color-paper); }
+body { margin: 0; min-height: 100dvh; background: var(--color-paper); color: var(--color-ink); font-family: var(--font-body); font-size: var(--text-md); line-height: 1.5; -webkit-font-smoothing: antialiased; caret-color: var(--color-ouro); }
+::selection { background: var(--color-ouro); color: var(--color-ouro-tinta); }
+:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+h1, h2, h3 { overflow-wrap: break-word; min-width: 0; text-wrap: balance; }
+p { text-wrap: pretty; }
+code { font-family: var(--font-codigo); font-size: 0.92em; }
+button { font: inherit; color: inherit; }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:disabled { cursor: not-allowed; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.apagado { max-width: 65ch; color: var(--color-muted); font-size: var(--text-sm); }
+
+.titulo { font-family: var(--font-display); font-weight: 600; font-size: var(--text-titulo); line-height: 1; letter-spacing: -0.005em; text-wrap: balance; }
+.subtitulo { font-size: var(--text-lg); font-weight: 700; line-height: 1.3; }
+.link { padding: 0; border: 0; background: none; color: var(--color-ink-2); font-size: var(--text-sm); text-decoration: underline; text-decoration-color: var(--color-rule-forte); text-underline-offset: 0.2em; cursor: pointer; }
+.link:hover { color: var(--color-ouro); text-decoration-color: currentColor; }
+
+/* ---------- Capitular ---------- */
+[data-tinta="lapis"] { --pigmento: var(--color-lapis); --malha: var(--color-lapis-malha); }
+[data-tinta="verdete"] { --pigmento: var(--color-verdete); --malha: var(--color-verdete-malha); }
+[data-tinta="vermelhao"] { --pigmento: var(--color-vermelhao); --malha: var(--color-vermelhao-malha); }
+[data-tinta="murice"] { --pigmento: var(--color-murice); --malha: var(--color-murice-malha); }
+[data-tinta="carvao"] { --pigmento: var(--color-carvao); --malha: var(--color-carvao-malha); }
+.capitular { display: block; width: 100%; height: 100%; aspect-ratio: 1; border-radius: var(--radius-card); background: var(--pigmento); overflow: hidden; }
+.capitular-fundo { fill: var(--pigmento); }
+.capitular pattern path { fill: none; stroke: var(--malha); stroke-width: 0.6; }
+.capitular pattern .cheio { fill: var(--color-ouro); stroke: none; }
+.capitular text { font-family: var(--font-display); font-weight: 700; font-size: 84px; fill: var(--color-ouro-claro); stroke: var(--pigmento); stroke-width: 7px; stroke-linejoin: round; paint-order: stroke; }
+.capitular[data-tinta="carvao"] text { fill: var(--color-vermelhao-claro); }
+.capitular[data-tinta="carvao"] pattern .cheio { fill: var(--color-vermelhao); }
+
+/* ---------- Entrada: a página de rosto, com a capitular G abrindo o nome ---------- */
+.entrada { display: grid; grid-template-columns: minmax(0, 46fr) minmax(0, 54fr); min-height: 100dvh; }
+.entrada-capitular { height: 100%; aspect-ratio: auto; border-radius: 0; border-right: 4px double var(--color-ouro); }
+.entrada-capitular text { font-size: 92px; stroke-width: 4px; }
+.entrada-texto { display: flex; flex-direction: column; justify-content: center; min-width: 0; padding: var(--space-xl) var(--space-2xl); }
+.entrada-nome { font-family: var(--font-display); font-weight: 600; font-size: clamp(5.5rem, 10.5vw, 9.5rem); line-height: 0.8; letter-spacing: -0.015em; }
+.entrada-frase { margin-top: var(--space-lg); color: var(--color-ink-2); font-size: var(--text-lg); }
+.entrada-acesso { width: 100%; max-width: 400px; margin-top: var(--space-xl); }
+@media (max-width: 60rem) {
+  .entrada { grid-template-columns: 36vw minmax(0, 1fr); grid-template-rows: 47vw auto 1fr; max-width: 640px; }
+  .entrada-capitular { grid-area: 1 / 1; border-right: 4px double var(--color-ouro); }
+  .entrada-texto { display: contents; }
+  .entrada-nome { grid-area: 1 / 2; align-self: center; padding-left: var(--space-sm); font-size: clamp(3rem, 16.4vw, 7rem); overflow-wrap: normal; }
+  .entrada-frase { grid-area: 2 / 1 / 3 / -1; margin: var(--space-lg) var(--gutter) 0; }
+  .entrada-acesso { grid-area: 3 / 1 / 4 / -1; width: auto; margin: var(--space-lg) var(--gutter) var(--space-xl); }
+}
+
+/* ---------- Fora da mesa ---------- */
+.pagina { width: 100%; max-width: var(--container); margin-inline: auto; padding-inline: var(--gutter); }
+.topo { display: flex; align-items: center; gap: var(--space-xl); padding-block: var(--space-lg); border-bottom: 4px double var(--color-rule); }
+.marca { font-family: var(--font-display); font-weight: 600; font-size: 2.2rem; line-height: 1; color: var(--color-ouro); }
+.topo-nav { display: flex; gap: var(--space-lg); }
+.topo-nav button { min-height: 44px; padding: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-muted); font-weight: 600; cursor: pointer; transition: color var(--dur-micro) var(--ease-out); }
+.topo-nav button:hover { color: var(--color-ink); }
+.topo-nav button[aria-current] { color: var(--color-ink); border-bottom-color: var(--color-ouro); }
+.topo-conta { display: flex; align-items: center; gap: var(--space-md); margin-left: auto; color: var(--color-ink-2); font-size: var(--text-sm); }
+.pagina-corpo { display: flex; flex-direction: column; gap: var(--space-lg); padding-block: var(--space-xl) var(--space-3xl); }
+.cabeca { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: var(--space-md) var(--space-xl); margin-bottom: var(--space-md); }
+.cabeca .titulo { font-size: clamp(2.6rem, 5vw, 3.6rem); }
+.cabeca > div { display: grid; gap: var(--space-sm); }
+
+.estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-lg); }
+.estante > li { max-width: 420px; }
+.tomo { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
+.tomo .capitular { height: auto; aspect-ratio: 5 / 4; border-radius: 0; border-bottom: 4px double var(--color-ouro); }
+.tomo .capitular text { font-size: 74px; }
+.tomo:hover { border-color: var(--color-ouro); transform: translateY(-4px); }
+.tomo-texto { display: flex; flex: 1; flex-direction: column; gap: var(--space-2xs); padding: var(--space-lg); }
+.tomo-nome { margin-bottom: var(--space-xs); font-family: var(--font-display); font-weight: 600; font-size: 1.95rem; line-height: 1.02; text-wrap: balance; }
+.tomo-sistema { margin-top: auto; color: var(--color-ink-2); font-weight: 600; }
+.tomo-papel { color: var(--color-muted); font-size: var(--text-sm); }
+
+.vazio { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--space-xl); align-items: center; max-width: 720px; }
+.vazio > div { display: grid; gap: var(--space-sm); justify-items: start; }
+.vazio-titulo { font-size: var(--text-lg); font-weight: 700; }
+.vazio .mantine-Button-root { margin-top: var(--space-sm); }
+
+.sistema { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; gap: var(--space-lg); padding-block: var(--space-lg); border-top: 1px solid var(--color-rule); }
+.sistema > .capitular { height: 72px; }
+.sistema-texto { display: grid; gap: var(--space-xs); align-content: start; }
+.sistema-texto > p { max-width: 65ch; color: var(--color-ink-2); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.sistema-nome { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-xs) var(--space-sm); }
+.sistema-nome h3 { font-size: var(--text-lg); font-weight: 700; line-height: 1.3; }
+.sistema-dados { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-lg); color: var(--color-muted); font-size: var(--text-sm); }
+.sistema-dados > div { display: flex; gap: var(--space-xs); }
+.sistema-dados dd { color: var(--color-ink-2); }
+.sistema-acoes { display: flex; align-items: flex-start; justify-content: flex-end; flex-wrap: wrap; gap: var(--space-xs); }
+.sistema[data-arquivado] .sistema-nome h3 { color: var(--color-muted); }
+
+@media (max-width: 40rem) {
+  .topo { flex-wrap: wrap; gap: 0 var(--space-md); padding-block: var(--space-md) 0; }
+  .topo-nav { order: 3; width: 100%; }
+  .topo-conta { gap: var(--space-sm); }
+  .estante { gap: var(--space-sm); }
+  .tomo { flex-direction: row; }
+  .tomo .capitular { flex: none; width: 112px; min-height: 136px; aspect-ratio: auto; border-bottom: 0; border-right: 4px double var(--color-ouro); }
+  .tomo .capitular text { font-size: 62px; }
+  .tomo-texto { padding: var(--space-md); }
+  .vazio { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); }
+  .vazio > .capitular { width: 120px; }
+  .sistema { grid-template-columns: 48px minmax(0, 1fr); gap: var(--space-sm) var(--space-md); }
+  .sistema > .capitular { height: 48px; }
+  .sistema-acoes { grid-column: 2; justify-content: flex-start; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}
