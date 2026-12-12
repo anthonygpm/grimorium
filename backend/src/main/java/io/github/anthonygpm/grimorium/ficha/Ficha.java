@@ -60,6 +60,12 @@ public class Ficha {
         this.atualizadoEm = Instant.now();
     }
 
+    /** Novo dono (null = NPC do mestre). */
+    public void transferir(UUID donoId) {
+        this.donoId = donoId;
+        this.atualizadoEm = Instant.now();
+    }
+
     public boolean ehNpc() {
         return donoId == null;
     }

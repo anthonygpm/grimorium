@@ -107,6 +107,13 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
         atualizarEstadoNaLista(evento.dados as EstadoFicha)
         return
       }
+      if (evento.tipo === 'FICHA_REMOVIDA' && evento.dados) {
+        const { fichaId } = evento.dados as { fichaId?: string }
+        if (fichaId) {
+          setEstados((atuais) => atuais.filter((e) => e.fichaId !== fichaId))
+        }
+        return
+      }
       if (evento.tipo === 'ENCONTRO_ATUALIZADO' && evento.dados) {
         setEncontroEstado(evento.dados as EncontroEstado)
         return
