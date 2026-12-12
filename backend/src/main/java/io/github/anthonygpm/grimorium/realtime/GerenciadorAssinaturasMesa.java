@@ -3,6 +3,7 @@ package io.github.anthonygpm.grimorium.realtime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
@@ -20,12 +21,14 @@ import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 import org.springframework.web.socket.messaging.SessionUnsubscribeEvent;
 
+import io.github.anthonygpm.grimorium.mesa.MesaExcluidaEvent;
 import io.github.anthonygpm.grimorium.mesa.ParticipanteRemovidoEvent;
 
 /**
  * Quando um jogador é removido de uma mesa, envia um aviso em tempo real pela fila
  * pessoal {@code /user/queue/mesas/{id}} e encerra imediatamente todas as assinaturas
  * ativas desse usuário na mesa para que nenhum evento posterior chegue a ele.
+ * O mesmo vale para todos os jogadores quando o mestre exclui a mesa.
  */
 @Component
 public class GerenciadorAssinaturasMesa {
@@ -49,19 +52,27 @@ public class GerenciadorAssinaturasMesa {
 
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void aoRemoverParticipante(ParticipanteRemovidoEvent evento) {
-        publicador.publicarParaUsuario(
-                evento.usuarioId(),
-                evento.mesaId(),
-                EVENTO_REMOVIDO,
-                Map.of("motivo", "Você foi removido desta mesa pelo mestre."));
+        expulsar(evento.usuarioId(), evento.mesaId(), "Você foi removido desta mesa pelo mestre.");
+    }
 
-        SimpUser simpUser = registroUsuarios.getUser(evento.usuarioId().toString());
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+    public void aoExcluirMesa(MesaExcluidaEvent evento) {
+        String motivo = "A mesa \"" + evento.nome() + "\" foi excluída pelo mestre.";
+        for (UUID usuarioId : evento.participantes()) {
+            expulsar(usuarioId, evento.mesaId(), motivo);
+        }
+    }
+
+    private void expulsar(UUID usuarioId, UUID mesaId, String motivo) {
+        publicador.publicarParaUsuario(usuarioId, mesaId, EVENTO_REMOVIDO, Map.of("motivo", motivo));
+
+        SimpUser simpUser = registroUsuarios.getUser(usuarioId.toString());
         if (simpUser == null) {
             return;
         }
 
-        String topico = PublicadorDaMesa.topicoDaMesa(evento.mesaId());
-        String filaUsuario = PublicadorDaMesa.destinoFilaUsuario(evento.mesaId());
+        String topico = PublicadorDaMesa.topicoDaMesa(mesaId);
+        String filaUsuario = PublicadorDaMesa.destinoFilaUsuario(mesaId);
 
         record AssinaturaAlvo(String sessaoId, String assinaturaId) {}
 

@@ -109,6 +109,22 @@ public class MesaService {
         eventos.publishEvent(new ParticipanteRemovidoEvent(mesaId, alvoUsuarioId));
     }
 
+    /**
+     * Exclui a mesa de vez, com tudo o que há nela; apenas o mestre pode executar.
+     * Quem estiver com a mesa aberta recebe o aviso e é levado de volta à lista.
+     */
+    @Transactional
+    public void excluir(UUID mesaId, UUID solicitanteId) {
+        Participacao mestre = exigirMestre(mesaId, solicitanteId);
+        String nome = mestre.getMesa().getNome();
+        List<UUID> outros = participacoes.listarParticipantesDaMesa(mesaId).stream()
+                .map(p -> p.getUsuario().getId())
+                .filter(id -> !id.equals(solicitanteId))
+                .toList();
+        mesas.apagar(mesaId);
+        eventos.publishEvent(new MesaExcluidaEvent(mesaId, nome, outros));
+    }
+
     Participacao exigirMestre(UUID mesaId, UUID usuarioId) {
         Participacao participacao = participacoes.buscarNaMesa(mesaId, usuarioId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada."));

@@ -62,6 +62,10 @@ class MesaIntegrationTest {
         return navegador.send(request, HttpResponse.BodyHandlers.ofString());
     }
 
+    private HttpResponse<String> delete(HttpClient navegador, String caminho) throws Exception {
+        return navegador.send(HttpRequest.newBuilder(uri(caminho)).DELETE().build(), HttpResponse.BodyHandlers.ofString());
+    }
+
     private UUID cadastrarELogar(HttpClient navegador, String nome) throws Exception {
         String email = "mesa-" + UUID.randomUUID() + "@grimorium.dev";
         String body = """
@@ -190,5 +194,35 @@ class MesaIntegrationTest {
 
         assertThatThrownBy(() -> participacoes.saveAndFlush(segundaMestria))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void soOMestreExcluiAMesaETudoQueHaNelaSaiJunto() throws Exception {
+        var mestre = novoNavegador();
+        var jogador = novoNavegador();
+        cadastrarELogar(mestre, "Mestre");
+        UUID jogadorId = cadastrarELogar(jogador, "Ladina");
+
+        UUID mesaId = UUID.fromString(criarMesa(mestre, "Mesa criada por engano", "dnd5e").get("id").asString());
+        participacoes.save(new Participacao(
+                mesas.findById(mesaId).orElseThrow(),
+                usuarios.findById(jogadorId).orElseThrow(),
+                Papel.JOGADOR));
+        var ficha = post(mestre, "/api/mesas/" + mesaId + "/fichas", """
+                {"nome": "Goblin", "donoId": null, "valoresBase": {}}""");
+        assertThat(ficha.statusCode()).isEqualTo(201);
+        assertThat(post(mestre, "/api/mesas/" + mesaId + "/convite", "").statusCode()).isEqualTo(201);
+
+        assertThat(delete(jogador, "/api/mesas/" + mesaId).statusCode()).isEqualTo(403);
+        assertThat(mesas.findById(mesaId)).isPresent();
+
+        assertThat(delete(mestre, "/api/mesas/" + mesaId).statusCode()).isEqualTo(204);
+
+        assertThat(mesas.findById(mesaId)).isEmpty();
+        assertThat(participacoes.listarParticipantesDaMesa(mesaId)).isEmpty();
+        assertThat(get(mestre, "/api/mesas/" + mesaId).statusCode()).isEqualTo(404);
+        assertThat(jsonMapper.readTree(get(mestre, "/api/mesas").body())).isEmpty();
+        assertThat(jsonMapper.readTree(get(jogador, "/api/mesas").body())).isEmpty();
+        assertThat(delete(mestre, "/api/mesas/" + mesaId).statusCode()).isEqualTo(404);
     }
 }

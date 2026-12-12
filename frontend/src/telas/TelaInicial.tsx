@@ -1,9 +1,11 @@
 import {
+  ActionIcon,
   Alert,
   Button,
   Center,
   Group,
   Loader,
+  Menu,
   Modal,
   Select,
   Stack,
@@ -12,6 +14,7 @@ import {
   Title,
 } from '@mantine/core'
 import { useForm } from '@mantine/form'
+import { IconDots } from '@tabler/icons-react'
 import { useDisclosure } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 
@@ -50,6 +53,7 @@ export function TelaInicial({
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
   const [aba, setAba] = useState<'mesas' | 'sistemas'>('mesas')
   const [sistemas, setSistemas] = useState<SistemaResumo[]>([])
+  const [excluirAlvo, setExcluirAlvo] = useState<MesaResumo | null>(null)
 
   // Nomes dos sistemas para os cartões das mesas e a lista ao criar mesa.
   // Recarrega ao voltar para "Minhas mesas", caso um sistema tenha sido importado ou arquivado.
@@ -238,6 +242,24 @@ export function TelaInicial({
                         </span>
                       </span>
                     </button>
+                    {mesa.papel === 'MESTRE' && (
+                      <Menu position="bottom-end" withinPortal>
+                        <Menu.Target>
+                          <ActionIcon
+                            className="tomo-acoes"
+                            variant="default"
+                            aria-label={`Mais ações para a mesa ${mesa.nome}`}
+                          >
+                            <IconDots size={16} />
+                          </ActionIcon>
+                        </Menu.Target>
+                        <Menu.Dropdown>
+                          <Menu.Item color="vermelhao" onClick={() => setExcluirAlvo(mesa)}>
+                            Excluir mesa
+                          </Menu.Item>
+                        </Menu.Dropdown>
+                      </Menu>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -245,6 +267,17 @@ export function TelaInicial({
           </>
         )}
       </main>
+
+      {excluirAlvo && (
+        <ModalExcluirMesa
+          mesa={excluirAlvo}
+          aoFechar={() => setExcluirAlvo(null)}
+          aoExcluir={() => {
+            setMesas((atuais) => atuais.filter((m) => m.id !== excluirAlvo.id))
+            setExcluirAlvo(null)
+          }}
+        />
+      )}
 
       <ModalCriarMesa
         sistemas={sistemas}
@@ -342,6 +375,73 @@ function ModalCriarMesa({ sistemas, aberta, aoFechar, aoCriar }: ModalProps) {
             </Button>
             <Button type="submit" loading={enviando}>
               Criar mesa
+            </Button>
+          </Group>
+        </Stack>
+      </form>
+    </Modal>
+  )
+}
+
+interface ModalExcluirMesaProps {
+  mesa: MesaResumo
+  aoFechar: () => void
+  aoExcluir: () => void
+}
+
+/** Só o mestre. Apaga de vez; para confirmar, digita o nome da mesa. */
+function ModalExcluirMesa({ mesa, aoFechar, aoExcluir }: ModalExcluirMesaProps) {
+  const [confirmacao, setConfirmacao] = useState('')
+  const [excluindo, setExcluindo] = useState(false)
+  const [erro, setErro] = useState<string | null>(null)
+  const confere = confirmacao.trim() === mesa.nome.trim()
+
+  async function excluir() {
+    if (!confere) {
+      return
+    }
+    setExcluindo(true)
+    setErro(null)
+    try {
+      await api.excluirMesa(mesa.id)
+      aoExcluir()
+    } catch (e) {
+      setErro(e instanceof ErroApi ? e.message : 'Não foi possível excluir a mesa.')
+      setExcluindo(false)
+    }
+  }
+
+  return (
+    <Modal opened onClose={aoFechar} title={`Excluir ${mesa.nome}?`} centered>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault()
+          void excluir()
+        }}
+      >
+        <Stack gap="sm">
+          <Text size="sm">
+            Não dá para desfazer. Somem junto todas as fichas e fotos, as rolagens, os encontros, o histórico e o
+            convite. Os jogadores perdem o acesso na hora.
+          </Text>
+          <TextInput
+            label={
+              <>
+                Digite <strong>{mesa.nome}</strong> para confirmar
+              </>
+            }
+            value={confirmacao}
+            onChange={(e) => setConfirmacao(e.currentTarget.value)}
+            autoComplete="off"
+            data-autofocus
+          />
+          {erro && <Alert color="vermelhao">{erro}</Alert>}
+          <Group justify="flex-end">
+            <Button variant="default" onClick={aoFechar}>
+              Cancelar
+            </Button>
+            <Button type="submit" color="vermelhao" loading={excluindo} disabled={!confere}>
+              Excluir mesa
             </Button>
           </Group>
         </Stack>
