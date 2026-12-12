@@ -30,6 +30,8 @@ import {
 } from '../api.ts'
 import { BandejaDeDados } from '../dados/BandejaDeDados.tsx'
 import { criticoDe } from '../dados/rolagem.ts'
+import { type EscolhaDoPavor, reduzirPavor, SEM_CONTROLE } from '../dados/pavor.ts'
+import { ControleDoPavor } from './ControleDoPavor.tsx'
 
 interface Props {
   mesaId: string
@@ -182,7 +184,9 @@ function DetalhesDaRolagem({ rolagem }: { rolagem: Rolagem }) {
         .filter((grupo) => grupo.pavor)
         .map((grupo, i) => (
           <span key={`pavor-${i}`} className="rolagem-pavor">
-            · pavor d{grupo.lados}: {grupo.valores[0]}
+            · {rolagem.pavorAbracado ? 'pavor abraçado' : 'pavor'} d{grupo.lados}: {grupo.valores[0]}
+            {rolagem.pavorPassos ? ` (controlado, −${rolagem.pavorPassos} passo${rolagem.pavorPassos > 1 ? 's' : ''})` : ''}
+            {rolagem.pavorVencido ? ' · venceu o medo!' : ''}
           </span>
         ))}
     </span>
@@ -341,16 +345,26 @@ export function PainelRolagens({
     const base = resolverRolagem(opcao.rolagem, valores)
     return bonus === 0 ? base : `${base}${bonus > 0 ? '+' : ''}${bonus}`
   }
-  // Faces do dado de pavor da ficha escolhida, se o sistema tem pavor e a opção é um teste.
+  // Dado de pavor de quem está com ele (estado ao vivo), se o sistema tem pavor e a opção é um teste.
+  const regraDoPavor = definicao?.dadoDePavor ?? null
+  const estadoAtivo = estados.find((e) => e.fichaId === fichaAtivaId)
   function pavorDoCampo(opcao: OpcaoDeCampo | undefined): number | null {
-    const campoDoPavor = definicao?.dadoDePavor?.campo
-    const faces = campoDoPavor && fichaAtivaId ? calculados[fichaAtivaId]?.[campoDoPavor] : undefined
-    return opcao?.teste && faces !== undefined && faces >= 2 ? faces : null
+    const faces = estadoAtivo?.dadoDePavor
+    return regraDoPavor && opcao?.teste && faces ? faces : null
   }
+  const disponivelParaPavor = regraDoPavor?.recurso
+    ? (estadoAtivo?.recursos.find((r) => r.chave === regraDoPavor.recurso)?.disponivel ?? null)
+    : null
+  const [escolhaPavor, setEscolhaPavor] = useState<EscolhaDoPavor>(SEM_CONTROLE)
+  const [ttsEscolhaPavor, setTtsEscolhaPavor] = useState<EscolhaDoPavor>(SEM_CONTROLE)
   const expressaoCampo = expressaoDoCampo(campoAtivo, bonusExtra)
   const expressaoTtsCampo = expressaoDoCampo(ttsCampoAtivo, ttsBonusExtra)
   const pavorCampo = pavorDoCampo(campoAtivo)
   const pavorTtsCampo = pavorDoCampo(ttsCampoAtivo)
+  // A escolha vale para o dado de agora; se o dado mudou (ou sumiu), volta a "sem controle".
+  const escolhaPavorValida = pavorCampo ? escolhaPavor : SEM_CONTROLE
+  const ttsEscolhaPavorValida = pavorTtsCampo ? ttsEscolhaPavor : SEM_CONTROLE
+  const facesTtsPavor = pavorTtsCampo ? reduzirPavor(pavorTtsCampo, ttsEscolhaPavorValida.passos) : null
   const modoCampoEfetivo: ModoRolagem = aceitaVantagem(campoAtivo?.rolagem) ? modoCampo : 'NORMAL'
   const ttsModoEfetivo: ModoRolagem =
     ttsOrigemTipo === 'campo' && !aceitaVantagem(ttsCampoAtivo?.rolagem) ? 'NORMAL' : ttsModo
@@ -364,8 +378,16 @@ export function PainelRolagens({
           return []
         }
         const doTeste = extrairDadosEsperados(expressaoTtsCampo, 'NORMAL')
-        // O dado de pavor vem por último, como o servidor espera.
-        return pavorTtsCampo ? [...doTeste, { lados: pavorTtsCampo, rotulo: `pavor d${pavorTtsCampo}` }] : doTeste
+        // O dado de pavor vem por último, como o servidor espera (já reduzido, se controlado).
+        return facesTtsPavor
+          ? [
+              ...doTeste,
+              {
+                lados: facesTtsPavor,
+                rotulo: ttsEscolhaPavorValida.abracar ? `bônus d${facesTtsPavor}` : `pavor d${facesTtsPavor}`,
+              },
+            ]
+          : doTeste
       }
       return ttsModoEfetivo === 'NORMAL' ? [{ lados: 20, rotulo: 'd20' }] : [
         { lados: 20, rotulo: 'd20' },
@@ -373,7 +395,7 @@ export function PainelRolagens({
       ]
     }
     return extrairDadosEsperados(ttsExpressao, ttsModoEfetivo)
-  }, [ttsTipoEfetivo, ttsModoEfetivo, ttsExpressao, ttsCampoAtivo, expressaoTtsCampo, pavorTtsCampo])
+  }, [ttsTipoEfetivo, ttsModoEfetivo, ttsExpressao, ttsCampoAtivo, expressaoTtsCampo, facesTtsPavor, ttsEscolhaPavorValida.abracar])
 
   const editSlots = useMemo(() => (editando ? slotsDeRolagemSalva(editando) : []), [editando])
 
@@ -415,6 +437,8 @@ export function PainelRolagens({
               rotulo: ttsRotulo.trim() || null,
               momentoEspecial: ttsMomentoEspecial,
               secreta: meuPapel === 'MESTRE' && ttsSecreta,
+              controlarPavor: ttsEscolhaPavorValida.passos,
+              abracarPavor: ttsEscolhaPavorValida.abracar,
             }
           : {
               expressao: ttsExpressao.trim(),
@@ -427,6 +451,7 @@ export function PainelRolagens({
       )
       aoRegistrarRolagem(nova)
       setTtsMomentoEspecial(false)
+      setTtsEscolhaPavor(SEM_CONTROLE)
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : 'Não foi possível registrar a rolagem do TTS.')
     } finally {
@@ -511,8 +536,11 @@ export function PainelRolagens({
         modo: modoCampoEfetivo,
         bonusExtra,
         secreta: meuPapel === 'MESTRE' && secretaCampo,
+        controlarPavor: escolhaPavorValida.passos,
+        abracarPavor: escolhaPavorValida.abracar,
       })
       aoRegistrarRolagem(nova)
+      setEscolhaPavor(SEM_CONTROLE)
     } catch (err) {
       setErro(err instanceof ErroApi ? err.message : 'Não foi possível rolar o campo da ficha.')
     } finally {
@@ -626,8 +654,20 @@ export function PainelRolagens({
                   {campoAtivo?.rolagem && (
                     <Text size="xs" c="dimmed">
                       Rola {expressaoCampo ?? descreverRolagem(campoAtivo.rolagem, rotulos)}
-                      {pavorCampo && ` + dado de pavor d${pavorCampo} (anula os menores)`}
+                      {pavorCampo &&
+                        (escolhaPavorValida.abracar
+                          ? ` + d${pavorCampo} bônus (pavor abraçado)`
+                          : ` + dado de pavor d${reduzirPavor(pavorCampo, escolhaPavorValida.passos)} (anula os menores)`)}
                     </Text>
+                  )}
+                  {pavorCampo && regraDoPavor && (
+                    <ControleDoPavor
+                      faces={pavorCampo}
+                      regra={regraDoPavor}
+                      disponivel={disponivelParaPavor}
+                      escolha={escolhaPavorValida}
+                      aoEscolher={setEscolhaPavor}
+                    />
                   )}
 
                   <Group justify="space-between" align="center" wrap="wrap">
@@ -702,6 +742,17 @@ export function PainelRolagens({
                       onChange={(v) => setTtsBonusExtra(typeof v === 'number' ? v : Number(v) || 0)}
                       w={105}
                     />
+                    {pavorTtsCampo && regraDoPavor && (
+                      <div style={{ flexBasis: '100%' }}>
+                        <ControleDoPavor
+                          faces={pavorTtsCampo}
+                          regra={regraDoPavor}
+                          disponivel={disponivelParaPavor}
+                          escolha={ttsEscolhaPavorValida}
+                          aoEscolher={setTtsEscolhaPavor}
+                        />
+                      </div>
+                    )}
                   </Group>
                 ) : (
                   <Group align="flex-end" wrap="wrap">

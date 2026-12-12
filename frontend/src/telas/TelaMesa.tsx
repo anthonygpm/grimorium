@@ -427,6 +427,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
                   estados={estados}
                   carregando={carregandoEstados}
                   aoAtualizarEstado={atualizarEstadoNaLista}
+                  comPavor={Boolean(definicao?.dadoDePavor)}
                 />
               </section>
 

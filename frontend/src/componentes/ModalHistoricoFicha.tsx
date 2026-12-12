@@ -15,6 +15,7 @@ const ROTULO_TIPO: Record<TipoAlteracaoFicha, { cor: string; texto: string }> = 
   PV_TEMPORARIO: { cor: 'lapis', texto: 'PV temp' },
   RECURSO: { cor: 'murice', texto: 'Recurso' },
   VALOR_BASE: { cor: 'verdete', texto: 'Valor base' },
+  PAVOR: { cor: 'vermelhao', texto: 'Pavor' },
   FICHA: { cor: 'pedra', texto: 'Ficha' },
 }
 

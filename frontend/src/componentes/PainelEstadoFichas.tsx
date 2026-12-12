@@ -14,6 +14,8 @@ interface Props {
   estados: EstadoFicha[]
   carregando: boolean
   aoAtualizarEstado: (estado: EstadoFicha) => void
+  /** O sistema tem dado de pavor: mostra quem está com ele e os botões de aplicar e tirar. */
+  comPavor?: boolean
 }
 
 type Saude = 'bem' | 'ferido' | 'critico' | 'caido'
@@ -42,6 +44,7 @@ export function PainelEstadoFichas({
   estados,
   carregando,
   aoAtualizarEstado,
+  comPavor = false,
 }: Props) {
   const [nomeNovo, setNomeNovo] = useState('')
   const [npc, setNpc] = useState(false)
@@ -89,6 +92,7 @@ export function PainelEstadoFichas({
               participantes={participantes}
               estado={estado}
               aoAtualizar={aoAtualizarEstado}
+              comPavor={comPavor}
               aoAbrirHistorico={() => setHistoricoAlvo({ fichaId: estado.fichaId, nome: estado.nomePersonagem })}
             />
           ))}
@@ -137,6 +141,7 @@ interface CartaoProps {
   estado: EstadoFicha
   aoAtualizar: (estado: EstadoFicha) => void
   aoAbrirHistorico: () => void
+  comPavor: boolean
 }
 
 function CartaoEstadoFicha({
@@ -147,6 +152,7 @@ function CartaoEstadoFicha({
   estado,
   aoAtualizar,
   aoAbrirHistorico,
+  comPavor,
 }: CartaoProps) {
   const [quantia, setQuantia] = useState(1)
   const [pvTemp, setPvTemp] = useState(estado.pvTemporario)
@@ -186,7 +192,11 @@ function CartaoEstadoFicha({
   }
 
   return (
-    <li className="personagem" data-saude={saudeDe(estado.pvAtual, estado.pvMaximo)}>
+    <li
+      className="personagem"
+      data-saude={saudeDe(estado.pvAtual, estado.pvMaximo)}
+      data-pavor={comPavor && estado.dadoDePavor ? true : undefined}
+    >
       <div className="personagem-topo">
         <Capitular
           nome={estado.nomePersonagem}
@@ -285,6 +295,45 @@ function CartaoEstadoFicha({
             </dd>
           </div>
         ))}
+        {comPavor && (podeEditar || estado.dadoDePavor) && (
+          <div className="personagem-pavor">
+            <dt>
+              Pavor
+              {estado.dadoDePavor ? (
+                <Badge color="vermelhao" title="Rola junto nos testes e anula os dados menores que ele">
+                  d{estado.dadoDePavor}
+                </Badge>
+              ) : (
+                <span className="apagado">sem pavor</span>
+              )}
+            </dt>
+            {podeEditar && (
+              <dd>
+                <Button
+                  size="xs"
+                  variant="light"
+                  color="vermelhao"
+                  loading={ocupado}
+                  disabled={estado.dadoDePavor === 12}
+                  title={estado.dadoDePavor ? 'Falhou contra o medo de novo: o dado sobe um passo' : undefined}
+                  onClick={() => executar(() => api.aplicarPavor(mesaId, estado.fichaId))}
+                >
+                  {!estado.dadoDePavor ? 'Aplicar pavor' : estado.dadoDePavor === 12 ? 'No máximo' : 'Aumentar'}
+                </Button>
+                {estado.dadoDePavor ? (
+                  <Button
+                    size="xs"
+                    variant="default"
+                    loading={ocupado}
+                    onClick={() => executar(() => api.removerPavor(mesaId, estado.fichaId))}
+                  >
+                    Tirar
+                  </Button>
+                ) : null}
+              </dd>
+            )}
+          </div>
+        )}
         {(podeEditar || estado.pvTemporario > 0) && (
           <div>
             <dt>

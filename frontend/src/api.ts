@@ -99,6 +99,8 @@ export interface EstadoFicha {
   recursos: RecursoEstado[]
   atualizadoEm: string
   fotoVersao?: number | null
+  /** Faces do dado de pavor que rola junto nos testes; nulo = sem pavor. */
+  dadoDePavor?: number | null
 }
 
 export interface CriarEstadoFichaPedido {
@@ -155,7 +157,7 @@ export interface GrupoDadosRolados {
   sinal: number
   valores: number[]
   escolhidos: number[]
-  /** Dado de pavor: não soma; anula os dados do teste menores que ele. */
+  /** Dado de pavor: não soma (sinal 0) e anula os menores; abraçado, soma como dado bônus (sinal 1). */
   pavor?: boolean
 }
 
@@ -178,6 +180,20 @@ export interface Rolagem {
   secreta: boolean
   momentoEspecial: boolean
   criadoEm: string
+  /** Crítico pela regra do sistema (só em testes). */
+  critico?: 'SUCESSO' | 'FALHA' | null
+  /** Passos que o dado de pavor desceu neste teste (Controlar o Pavor). */
+  pavorPassos?: number
+  /** O dado de pavor virou dado bônus (Abraçar o Pavor). */
+  pavorAbracado?: boolean
+  /** Saiu 1 no dado de pavor: o medo passou. */
+  pavorVencido?: boolean
+}
+
+/** Controlar (passos, custa recurso por passo) ou abraçar (dado bônus) o pavor, só neste teste. */
+export interface ControlePavor {
+  controlarPavor?: number
+  abracarPavor?: boolean
 }
 
 export interface RolarExpressaoPedido {
@@ -187,7 +203,7 @@ export interface RolarExpressaoPedido {
   secreta?: boolean
 }
 
-export interface RolarCampoPedido {
+export interface RolarCampoPedido extends ControlePavor {
   fichaId: string
   chave: string
   modo?: ModoRolagem
@@ -196,7 +212,7 @@ export interface RolarCampoPedido {
   secreta?: boolean
 }
 
-export interface RegistrarRolagemTtsPedido {
+export interface RegistrarRolagemTtsPedido extends ControlePavor {
   fichaId?: string | null
   chave?: string | null
   expressao?: string | null
@@ -262,6 +278,17 @@ export interface PersonagemPronto {
   foto?: string | null
 }
 
+export interface DadoDePavorSistema {
+  /** Faces ao receber o efeito (padrão 6). */
+  inicial?: number | null
+  /** Recurso gasto para controlar ou abraçar (ex.: "pd"). */
+  recurso?: string | null
+  /** Custo por passo reduzido (padrão 1). */
+  custoControlar?: number | null
+  /** Custo para virar dado bônus (padrão 5). */
+  custoAbracar?: number | null
+}
+
 export interface DefinicaoSistema {
   formato: number
   id: string
@@ -272,8 +299,10 @@ export interface DefinicaoSistema {
   campos: CampoSistema[]
   derivados: DerivadoSistema[]
   recursos: RecursoSistema[]
-  /** Campo com as faces do dado de pavor (ex.: Ordem Paranormal 2). */
-  dadoDePavor?: { campo: string } | null
+  /** Dado de pavor (ex.: Ordem Paranormal 2): quem está com ele fica no estado ao vivo. */
+  dadoDePavor?: DadoDePavorSistema | null
+  /** Críticos dos testes (ex.: dois dados iguais de 6 ou mais). */
+  critico?: { iguaisMinimo?: number | null; falhaTodosUm?: boolean | null; descartarMenorCom?: number | null } | null
   /** Personagens prontos (ex.: fichas prontas da aventura). */
   personagens?: PersonagemPronto[] | null
 }
@@ -301,7 +330,7 @@ export interface SalvarFichaPedido {
   personagem?: string | null
 }
 
-export type TipoAlteracaoFicha = 'PV' | 'PV_TEMPORARIO' | 'RECURSO' | 'VALOR_BASE' | 'FICHA'
+export type TipoAlteracaoFicha = 'PV' | 'PV_TEMPORARIO' | 'RECURSO' | 'VALOR_BASE' | 'FICHA' | 'PAVOR'
 
 export interface RegistroAlteracaoFicha {
   id: string
@@ -514,6 +543,10 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ valor }),
     }),
+  aplicarPavor: (mesaId: string, fichaId: string) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/pavor`, { method: 'POST' }),
+  removerPavor: (mesaId: string, fichaId: string) =>
+    requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/pavor`, { method: 'DELETE' }),
   alterarRecurso: (mesaId: string, fichaId: string, chave: string, gasto: number) =>
     requisitar<EstadoFicha>(`/api/mesas/${mesaId}/estados/${fichaId}/recursos/${encodeURIComponent(chave)}`, {
       method: 'PUT',
