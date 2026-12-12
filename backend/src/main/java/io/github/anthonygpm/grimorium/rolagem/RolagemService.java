@@ -2,6 +2,7 @@ package io.github.anthonygpm.grimorium.rolagem;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -18,6 +19,9 @@ import io.github.anthonygpm.grimorium.estado.EstadoFicha;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaRepository;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
 import io.github.anthonygpm.grimorium.ficha.FichaCalculada;
+import io.github.anthonygpm.grimorium.usuario.EstilosDeDado;
+import io.github.anthonygpm.grimorium.usuario.Usuario;
+import io.github.anthonygpm.grimorium.usuario.UsuarioRepository;
 import io.github.anthonygpm.grimorium.ficha.ChaveDesconhecidaException;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
@@ -46,6 +50,7 @@ public class RolagemService {
     private final MotorDeRolagem motor;
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher eventos;
+    private final UsuarioRepository usuarios;
 
     public RolagemService(RolagemRepository rolagens,
                           ParticipacaoRepository participacoes,
@@ -53,7 +58,9 @@ public class RolagemService {
                           CalculadoraDeFicha calculadora,
                           MotorDeRolagem motor,
                           JsonMapper jsonMapper,
-                          ApplicationEventPublisher eventos) {
+                          ApplicationEventPublisher eventos,
+                          UsuarioRepository usuarios) {
+        this.usuarios = usuarios;
         this.rolagens = rolagens;
         this.participacoes = participacoes;
         this.estados = estados;
@@ -103,9 +110,13 @@ public class RolagemService {
         CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                 pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
 
-        ResultadoRolagem resultado = campo.expressao()
+        ResultadoRolagem teste = campo.expressao()
                 .map(expressao -> comContexto(campo, () -> motor.rolarExpressao(expressao, pedido.modo())))
                 .orElseGet(() -> motor.rolarD20ComModificador(campo.modificador(), pedido.modo()));
+        // Dado de pavor (se o sistema declara e a ficha tem): rola junto e anula os menores.
+        ResultadoRolagem resultado = campo.pavor().isPresent()
+                ? motor.rolarComPavor(teste, campo.pavor().getAsInt())
+                : teste;
         String rotulo = normalizarRotulo(pedido.rotulo());
         if (rotulo == null) {
             rotulo = campo.chave().replace('_', ' ');
@@ -136,11 +147,22 @@ public class RolagemService {
             }
             CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                     pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
-            ResultadoRolagem resultado = campo.expressao()
+            // Com dado de pavor, o último valor informado é o dele.
+            List<Integer> valores = pedido.valoresDados() == null ? List.of() : pedido.valoresDados();
+            boolean comPavor = campo.pavor().isPresent();
+            if (comPavor && valores.size() < 2) {
+                throw new RequisicaoInvalidaException("valoresDados",
+                        "Informe os valores dos dados do teste e, por último, o do dado de pavor.");
+            }
+            List<Integer> valoresDoTeste = comPavor ? valores.subList(0, valores.size() - 1) : valores;
+            ResultadoRolagem teste = campo.expressao()
                     .map(expressao -> comContexto(campo,
-                            () -> motor.registrarValoresManuais(expressao, pedido.modo(), pedido.valoresDados())))
+                            () -> motor.registrarValoresManuais(expressao, pedido.modo(), valoresDoTeste)))
                     .orElseGet(() -> motor.registrarD20Manual(
-                            campo.modificador(), pedido.modo(), pedido.valoresDados()));
+                            campo.modificador(), pedido.modo(), valoresDoTeste));
+            ResultadoRolagem resultado = comPavor
+                    ? motor.aplicarPavor(teste, campo.pavor().getAsInt(), valores.getLast())
+                    : teste;
             String rotulo = normalizarRotulo(pedido.rotulo());
             if (rotulo == null) {
                 rotulo = campo.chave().replace('_', ' ');
@@ -198,8 +220,18 @@ public class RolagemService {
                 throw new RequisicaoInvalidaException("valoresDados",
                         "Apenas rolagens do TTS podem ter os valores dos dados alterados.");
             }
-            ResultadoRolagem recalculado = motor.registrarValoresManuais(
-                    rolagem.getExpressao(), rolagem.getModo(), pedido.valoresDados());
+            List<GrupoDadosRolados> anteriores = jsonMapper.readValue(rolagem.getDadosRolados(), LISTA_GRUPOS);
+            Optional<GrupoDadosRolados> pavor = anteriores.stream().filter(GrupoDadosRolados::pavor).findFirst();
+            List<Integer> valores = pedido.valoresDados();
+            if (pavor.isPresent() && valores.size() < 2) {
+                throw new RequisicaoInvalidaException("valoresDados",
+                        "Informe os valores dos dados do teste e, por último, o do dado de pavor.");
+            }
+            ResultadoRolagem recalculado = motor.registrarValoresManuais(rolagem.getExpressao(), rolagem.getModo(),
+                    pavor.isPresent() ? valores.subList(0, valores.size() - 1) : valores);
+            if (pavor.isPresent()) {
+                recalculado = motor.aplicarPavor(recalculado, pavor.get().lados(), valores.getLast());
+            }
             grupos = recalculado.grupos();
             dadosJson = jsonMapper.writeValueAsString(grupos);
             total = recalculado.total();
@@ -236,8 +268,9 @@ public class RolagemService {
     /**
      * @param modificador valor do campo + bônus extra, para a rolagem padrão (1d20 + modificador)
      * @param expressao rolagem declarada pelo sistema, já com os valores da ficha e o bônus extra
+     * @param pavor faces do dado de pavor que rola junto (só em testes de fichas com pavor)
      */
-    private record CampoResolvido(String chave, int modificador, Optional<String> expressao) {
+    private record CampoResolvido(String chave, int modificador, Optional<String> expressao, OptionalInt pavor) {
     }
 
     /** Erro na expressão declarada pelo sistema: diz qual campo e como ela ficou com os valores da ficha. */
@@ -282,7 +315,7 @@ public class RolagemService {
                         "Bônus extra deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
                                 + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
             }
-            return new CampoResolvido(chave, bonusExtra, expressao);
+            return new CampoResolvido(chave, bonusExtra, expressao, calculada.dadoDePavor(chave));
         }
         long modificadorTotal = (long) valorCampo + bonusExtra;
         if (Math.abs(modificadorTotal) > MotorDeRolagem.MAX_MODIFICADOR) {
@@ -290,7 +323,7 @@ public class RolagemService {
                     "Modificador total deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
                             + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
         }
-        return new CampoResolvido(chave, (int) modificadorTotal, Optional.empty());
+        return new CampoResolvido(chave, (int) modificadorTotal, Optional.empty(), calculada.dadoDePavor(chave));
     }
 
     private RolagemResponse registrarEPublicar(UUID mesaId,
@@ -303,7 +336,7 @@ public class RolagemService {
                                                boolean secreta,
                                                boolean momentoEspecial) {
         String dadosJson = jsonMapper.writeValueAsString(resultado.grupos());
-        Rolagem salvo = rolagens.save(new Rolagem(
+        Rolagem nova = new Rolagem(
                 mesaId,
                 autor.getId(),
                 autor.getNomeExibicao(),
@@ -317,7 +350,11 @@ public class RolagemService {
                 resultado.modificador(),
                 resultado.total(),
                 secreta,
-                momentoEspecial));
+                momentoEspecial);
+        nova.definirEstiloDoAutor(usuarios.findById(autor.getId())
+                .map(Usuario::getEstiloDados)
+                .orElse(EstilosDeDado.PADRAO));
+        Rolagem salvo = rolagens.save(nova);
 
         RolagemResponse resposta = respostaDe(salvo, resultado.grupos());
         eventos.publishEvent(new RolagemCriadaEvent(mesaId, autor.getId(), secreta, resposta));
@@ -353,6 +390,7 @@ public class RolagemService {
                 rolagem.getMesaId(),
                 rolagem.getAutorId(),
                 rolagem.getAutorNome(),
+                rolagem.getAutorEstiloDados(),
                 rolagem.getFichaId(),
                 rolagem.getChaveCampo(),
                 rolagem.getRotulo(),

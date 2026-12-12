@@ -67,11 +67,25 @@ public class ValidadorDeSistema {
             if (campo != null && campo.rolagem() != null) {
                 validarRolagem(campo.rolagem(), "campos[" + i + "].rolagem", chavesDeFormula, erros);
             }
+            if (campo != null && campo.ehTeste() && campo.rolagem() == null) {
+                erros.add("campos[" + i + "].teste", "\"teste\" só vale junto de \"rolagem\".");
+            }
         }
         for (int i = 0; i < definicao.derivados().size(); i++) {
             var derivado = definicao.derivados().get(i);
             if (derivado != null && derivado.rolagem() != null) {
                 validarRolagem(derivado.rolagem(), "derivados[" + i + "].rolagem", chavesDeFormula, erros);
+            }
+            if (derivado != null && derivado.ehTeste() && derivado.rolagem() == null) {
+                erros.add("derivados[" + i + "].teste", "\"teste\" só vale junto de \"rolagem\".");
+            }
+        }
+        if (definicao.dadoDePavor() != null) {
+            String campoDoPavor = definicao.dadoDePavor().campo();
+            if (campoDoPavor == null || campoDoPavor.isBlank()) {
+                erros.add("dadoDePavor.campo", "Informe o campo com o número de faces do dado de pavor.");
+            } else if (!chavesDeFormula.contains(campoDoPavor)) {
+                erros.add("dadoDePavor.campo", "\"" + campoDoPavor + "\" não é um campo nem um derivado deste sistema.");
             }
         }
 

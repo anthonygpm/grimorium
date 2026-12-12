@@ -230,4 +230,14 @@ public class LeitorDeDefinicaoTest {
                         org.assertj.core.groups.Tuple.tuple("campos[2].rolagem", "A expressão "),
                         org.assertj.core.groups.Tuple.tuple("derivados[0].rolagem", "Expressão in"));
     }
+
+    @Test
+    void dadoDePavorPrecisaDeUmCampoDoSistemaETesteSoComRolagem() {
+        var definicao = exemplo();
+        definicao.set("dadoDePavor", json.createObjectNode().put("campo", "pavorr"));
+        item(definicao, "campos", 1).put("teste", true);
+
+        assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho)
+                .containsExactlyInAnyOrder("dadoDePavor.campo", "campos[1].teste");
+    }
 }

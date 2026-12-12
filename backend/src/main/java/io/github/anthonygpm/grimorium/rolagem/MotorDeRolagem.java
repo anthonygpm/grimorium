@@ -123,6 +123,33 @@ public class MotorDeRolagem {
                 Math.toIntExact(somaTotal));
     }
 
+    /** Rola o dado de pavor junto de um teste já rolado e aplica a anulação. */
+    public ResultadoRolagem rolarComPavor(ResultadoRolagem teste, int ladosDoPavor) {
+        return aplicarPavor(teste, ladosDoPavor, gerador.rolarDado(ladosDoPavor));
+    }
+
+    /**
+     * Dado de pavor (ex.: Ordem Paranormal 2): não soma; anula os dados do teste com resultado
+     * menor que o dele. Se anular todos, o teste vale 0 (falha crítica).
+     */
+    public ResultadoRolagem aplicarPavor(ResultadoRolagem teste, int ladosDoPavor, int valorDoPavor) {
+        int valor = validarValorDado(valorDoPavor, ladosDoPavor);
+        List<GrupoDadosRolados> grupos = new ArrayList<>();
+        long soma = teste.modificador();
+        boolean sobrouAlgum = false;
+        for (GrupoDadosRolados grupo : teste.grupos()) {
+            List<Integer> mantidos = grupo.escolhidos().stream().filter(v -> v >= valor).toList();
+            sobrouAlgum |= !mantidos.isEmpty();
+            for (int v : mantidos) {
+                soma += (long) grupo.sinal() * v;
+            }
+            grupos.add(new GrupoDadosRolados(grupo.lados(), grupo.sinal(), grupo.valores(), mantidos, false));
+        }
+        grupos.add(new GrupoDadosRolados(ladosDoPavor, 0, List.of(valor), List.of(), true));
+        return new ResultadoRolagem(teste.expressaoNormalizada(), teste.modo(), List.copyOf(grupos),
+                teste.modificador(), sobrouAlgum ? Math.toIntExact(soma) : 0);
+    }
+
     public ResultadoRolagem rolarD20ComModificador(int modificador, ModoRolagem modoInformado) {
         return rolarExpressao(expressaoD20(modificador), modoInformado);
     }

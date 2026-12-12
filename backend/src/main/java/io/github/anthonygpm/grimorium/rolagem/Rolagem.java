@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.hibernate.annotations.ColumnTransformer;
 
+import io.github.anthonygpm.grimorium.usuario.EstilosDeDado;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -28,6 +29,10 @@ public class Rolagem {
 
     @Column(name = "autor_nome", nullable = false, length = 40)
     private String autorNome;
+
+    /** Estilo dos dados de quem rolou, no momento da rolagem. */
+    @Column(name = "autor_estilo_dados", nullable = false, length = 24)
+    private String autorEstiloDados = EstilosDeDado.PADRAO;
 
     @Column(name = "ficha_id")
     private UUID fichaId;
@@ -119,6 +124,14 @@ public class Rolagem {
         this.secreta = secreta;
         this.momentoEspecial = momentoEspecial;
         this.criadoEm = Instant.now();
+    }
+
+    public void definirEstiloDoAutor(String estiloDados) {
+        this.autorEstiloDados = estiloDados;
+    }
+
+    public String getAutorEstiloDados() {
+        return autorEstiloDados;
     }
 
     public void atualizar(String rotulo, String dadosRolados, int total, boolean momentoEspecial) {
