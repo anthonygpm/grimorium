@@ -323,4 +323,83 @@ class FichaIntegrationTest {
         assertThat(corpo(enviar(mestre, "GET", "/api/sistemas/" + sistema, null)).get("personagens").get(0)
                 .get("nome").asString()).isEqualTo("Rhiona");
     }
+
+    private String ficha(String nome) {
+        return "{\"nome\": \"" + nome + "\", \"valoresBase\": " + GUERREIRO + "}";
+    }
+
+    @Test
+    void mestreExcluiQualquerFichaEJogadorSoAPropria() throws Exception {
+        var mestre = entrar("Mestre");
+        var jogador = entrar("Jogador");
+        var outro = entrar("Outro");
+        UUID mesaId = criarMesa(mestre);
+        adicionarJogador(mesaId, jogador);
+        adicionarJogador(mesaId, outro);
+        String base = "/api/mesas/" + mesaId + "/fichas/";
+        String doJogador = corpo(criarFicha(jogador, mesaId, ficha("Thordin"))).get("id").asString();
+        String doOutro = corpo(criarFicha(outro, mesaId, ficha("Liriel"))).get("id").asString();
+        String npc = corpo(criarFicha(mestre, mesaId, ficha("Goblin"))).get("id").asString();
+
+        // Ficha alheia: 403 (outro jogador) ou 404 (NPC, que o jogador nem vê).
+        assertThat(enviar(jogador, "DELETE", base + doOutro, null).statusCode()).isEqualTo(403);
+        assertThat(enviar(jogador, "DELETE", base + npc, null).statusCode()).isEqualTo(404);
+        assertThat(enviar(jogador, "DELETE", base + doJogador, null).statusCode()).isEqualTo(204);
+        assertThat(enviar(mestre, "DELETE", base + doOutro, null).statusCode()).isEqualTo(204);
+
+        assertThat(enviar(mestre, "GET", base + doJogador, null).statusCode()).isEqualTo(404);
+        assertThat(corpo(enviar(mestre, "GET", "/api/mesas/" + mesaId + "/estados", null)))
+                .extracting(e -> e.get("fichaId").asString()).containsExactly(npc);
+    }
+
+    @Test
+    void excluirTiraOCombatenteDoEncontroEMantemAsRolagens() throws Exception {
+        var mestre = entrar("Mestre");
+        UUID mesaId = criarMesa(mestre);
+        String fichaId = corpo(criarFicha(mestre, mesaId, ficha("Goblin"))).get("id").asString();
+        String encontro = "/api/mesas/" + mesaId + "/encontro";
+        assertThat(enviar(mestre, "POST", encontro, "{\"nome\": \"Emboscada\"}").statusCode()).isEqualTo(201);
+        assertThat(enviar(mestre, "POST", encontro + "/combatentes",
+                "{\"fichaId\": \"" + fichaId + "\", \"iniciativa\": 12}").statusCode()).isEqualTo(201);
+        assertThat(enviar(mestre, "POST", encontro + "/combatentes",
+                "{\"nome\": \"Lobo\", \"iniciativa\": 7}").statusCode()).isEqualTo(201);
+        assertThat(enviar(mestre, "POST", "/api/mesas/" + mesaId + "/rolagens/campo",
+                "{\"fichaId\": \"" + fichaId + "\", \"chave\": \"atletismo\"}").statusCode()).isEqualTo(201);
+
+        assertThat(enviar(mestre, "DELETE", "/api/mesas/" + mesaId + "/fichas/" + fichaId, null).statusCode())
+                .isEqualTo(204);
+
+        JsonNode combatentes = corpo(enviar(mestre, "GET", encontro, null)).get("encontro").get("combatentes");
+        assertThat(combatentes).extracting(c -> c.get("nome").asString()).containsExactly("Lobo");
+        assertThat(corpo(enviar(mestre, "GET", "/api/mesas/" + mesaId + "/rolagens", null))).hasSize(1);
+    }
+
+    @Test
+    void soOMestreTrocaODonoParaUmParticipanteOuNpc() throws Exception {
+        var mestre = entrar("Mestre");
+        var jogador = entrar("Jogador");
+        var estranho = entrar("Estranho");
+        UUID mesaId = criarMesa(mestre);
+        adicionarJogador(mesaId, jogador);
+        String base = "/api/mesas/" + mesaId + "/fichas/";
+        String npc = corpo(criarFicha(mestre, mesaId, ficha("Thordin"))).get("id").asString();
+
+        assertThat(enviar(jogador, "PUT", base + npc + "/dono",
+                "{\"donoId\": \"" + jogador.usuarioId() + "\"}").statusCode()).isIn(403, 404);
+        assertThat(enviar(mestre, "PUT", base + npc + "/dono",
+                "{\"donoId\": \"" + estranho.usuarioId() + "\"}").statusCode()).isEqualTo(400);
+
+        var paraJogador = enviar(mestre, "PUT", base + npc + "/dono", "{\"donoId\": \"" + jogador.usuarioId() + "\"}");
+
+        assertThat(paraJogador.statusCode()).isEqualTo(200);
+        assertThat(corpo(paraJogador).get("donoId").asString()).isEqualTo(jogador.usuarioId().toString());
+        // Agora o jogador vê e edita a ficha; o estado ao vivo acompanha o dono.
+        assertThat(enviar(jogador, "GET", base + npc, null).statusCode()).isEqualTo(200);
+        assertThat(corpo(enviar(mestre, "GET", "/api/mesas/" + mesaId + "/estados", null)).get(0)
+                .get("donoId").asString()).isEqualTo(jogador.usuarioId().toString());
+
+        var paraNpc = enviar(mestre, "PUT", base + npc + "/dono", "{\"donoId\": null}");
+        assertThat(paraNpc.statusCode()).isEqualTo(200);
+        assertThat(corpo(paraNpc).get("donoId").isNull()).isTrue();
+    }
 }

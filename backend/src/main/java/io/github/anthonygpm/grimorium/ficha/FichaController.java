@@ -25,6 +25,7 @@ import io.github.anthonygpm.grimorium.ficha.FichaDtos.AtualizarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.FichaResponse;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.PreVisualizarRequest;
+import io.github.anthonygpm.grimorium.ficha.FichaDtos.TrocarDonoRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -90,5 +91,20 @@ public class FichaController {
                 .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate())
                 .header("X-Content-Type-Options", "nosniff")
                 .body(foto.getConteudo());
+    }
+
+    /** Exclui a ficha: o mestre, qualquer uma; o jogador, só a própria. */
+    @DeleteMapping("/{fichaId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                        @PathVariable UUID fichaId) {
+        servico.excluir(mesaId, fichaId, principal.getId());
+    }
+
+    /** Só o mestre: passa a ficha para outro participante, ou torna NPC com {@code donoId} nulo. */
+    @PutMapping("/{fichaId}/dono")
+    public FichaResponse trocarDono(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                                    @PathVariable UUID fichaId, @RequestBody TrocarDonoRequest pedido) {
+        return servico.trocarDono(mesaId, fichaId, principal.getId(), pedido.donoId());
     }
 }

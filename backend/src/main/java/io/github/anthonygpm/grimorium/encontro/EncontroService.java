@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,7 @@ import io.github.anthonygpm.grimorium.estado.EstadoFicha;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaRepository;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
 import io.github.anthonygpm.grimorium.ficha.FichaCalculada;
+import io.github.anthonygpm.grimorium.ficha.FichaExcluidaEvent;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
@@ -171,6 +173,33 @@ public class EncontroService {
         encontros.save(encontro);
 
         return publicarERetornar(encontro, salvos);
+    }
+
+    /**
+     * Uma ficha foi excluída: o combatente dela sai do encontro ativo (sem checar papel, porque
+     * quem excluiu já foi autorizado), com o turno ajustado como numa remoção normal.
+     */
+    @EventListener
+    public void aoExcluirFicha(FichaExcluidaEvent evento) {
+        encontros.buscarAtivoParaEdicao(evento.mesaId()).ifPresent(encontro -> {
+            List<Combatente> lista = new ArrayList<>(combatentes.findByEncontroIdOrderByOrdemAsc(encontro.getId()));
+            boolean removeu = false;
+            for (int i = lista.size() - 1; i >= 0; i--) {
+                if (evento.fichaId().equals(lista.get(i).getFichaId())) {
+                    combatentes.delete(lista.remove(i));
+                    encontro.ajustarIndiceAposRemocao(i, lista.size());
+                    removeu = true;
+                }
+            }
+            if (!removeu) {
+                return;
+            }
+            combatentes.flush();
+            renumerarOrdem(lista);
+            List<Combatente> salvos = combatentes.saveAll(lista);
+            encontros.save(encontro);
+            publicarERetornar(encontro, salvos);
+        });
     }
 
     @Transactional

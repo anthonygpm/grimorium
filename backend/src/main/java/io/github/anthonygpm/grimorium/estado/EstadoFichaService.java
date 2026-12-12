@@ -102,6 +102,15 @@ public class EstadoFichaService {
         });
     }
 
+    /** A ficha mudou de dono: o estado acompanha e a mesa ao vivo recebe quem pode editar. */
+    @Transactional
+    public void aoTrocarDono(UUID fichaId, UUID mesaId, UUID donoId) {
+        estados.findByFichaIdAndMesaId(fichaId, mesaId).ifPresent(estado -> {
+            estado.transferir(donoId);
+            salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        });
+    }
+
     @Transactional(readOnly = true)
     public EstadoFichaResponse buscar(UUID mesaId, UUID fichaId, UUID usuarioId) {
         exigirParticipacao(mesaId, usuarioId);
