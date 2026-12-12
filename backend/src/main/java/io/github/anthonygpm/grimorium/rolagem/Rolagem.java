@@ -70,6 +70,22 @@ public class Rolagem {
     @Column(name = "momento_especial", nullable = false)
     private boolean momentoEspecial;
 
+    /** SUCESSO ou FALHA, pelos críticos do sistema (só em testes); nulo = sem crítico. */
+    @Column(name = "critico", length = 10)
+    private String critico;
+
+    /** Passos que o dado de pavor desceu neste teste (Controlar o Pavor). */
+    @Column(name = "pavor_passos", nullable = false)
+    private int pavorPassos;
+
+    /** O dado de pavor virou dado bônus neste teste (Abraçar o Pavor). */
+    @Column(name = "pavor_abracado", nullable = false)
+    private boolean pavorAbracado;
+
+    /** O dado de pavor saiu 1 e o efeito de medo terminou. */
+    @Column(name = "pavor_vencido", nullable = false)
+    private boolean pavorVencido;
+
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
@@ -128,6 +144,32 @@ public class Rolagem {
 
     public void definirEstiloDoAutor(String estiloDados) {
         this.autorEstiloDados = estiloDados;
+    }
+
+    public void definirPavor(int passos, boolean abracado, boolean vencido) {
+        this.pavorPassos = passos;
+        this.pavorAbracado = abracado;
+        this.pavorVencido = vencido;
+    }
+
+    public void definirCritico(String critico) {
+        this.critico = critico;
+    }
+
+    public String getCritico() {
+        return critico;
+    }
+
+    public int getPavorPassos() {
+        return pavorPassos;
+    }
+
+    public boolean isPavorAbracado() {
+        return pavorAbracado;
+    }
+
+    public boolean isPavorVencido() {
+        return pavorVencido;
     }
 
     public String getAutorEstiloDados() {

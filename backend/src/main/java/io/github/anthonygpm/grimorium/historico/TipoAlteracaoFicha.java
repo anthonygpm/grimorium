@@ -6,5 +6,6 @@ public enum TipoAlteracaoFicha {
     PV_TEMPORARIO,
     RECURSO,
     VALOR_BASE,
-    FICHA
+    FICHA,
+    PAVOR
 }

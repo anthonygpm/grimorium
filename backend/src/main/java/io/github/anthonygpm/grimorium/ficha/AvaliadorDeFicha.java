@@ -3,7 +3,9 @@ package io.github.anthonygpm.grimorium.ficha;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -76,25 +78,20 @@ public class AvaliadorDeFicha {
             }
         }
 
-        // Dado de pavor: rola junto nos testes quando a ficha tem um (2 faces ou mais).
-        Map<String, Integer> pavorPorTeste = new HashMap<>();
-        if (sistema.dadoDePavor() != null) {
-            Integer faces = resultado.get(sistema.dadoDePavor().campo());
-            if (faces != null && faces >= 2) {
-                for (Campo campo : sistema.campos()) {
-                    if (campo.ehTeste() && campo.rolagem() != null) {
-                        pavorPorTeste.put(campo.chave(), faces);
-                    }
-                }
-                for (Derivado derivado : sistema.derivados()) {
-                    if (derivado.ehTeste() && derivado.rolagem() != null) {
-                        pavorPorTeste.put(derivado.chave(), faces);
-                    }
-                }
+        // Testes: o dado de pavor (de quem estiver com ele) rola junto e os críticos valem.
+        Set<String> testes = new HashSet<>();
+        for (Campo campo : sistema.campos()) {
+            if (campo.ehTeste() && campo.rolagem() != null) {
+                testes.add(campo.chave());
+            }
+        }
+        for (Derivado derivado : sistema.derivados()) {
+            if (derivado.ehTeste() && derivado.rolagem() != null) {
+                testes.add(derivado.chave());
             }
         }
 
-        return new ValoresCalculados(fichaId, resultado, rolagens, pavorPorTeste);
+        return new ValoresCalculados(fichaId, resultado, rolagens, testes);
     }
 
     private static Object valorDoCampo(Campo campo, Object informado) {

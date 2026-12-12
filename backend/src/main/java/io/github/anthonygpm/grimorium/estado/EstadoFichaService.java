@@ -21,6 +21,9 @@ import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
 import io.github.anthonygpm.grimorium.realtime.PublicadorDaMesa;
+import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema;
+import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.DadoDePavor;
+import io.github.anthonygpm.grimorium.sistema.PassosDeDado;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -203,6 +206,96 @@ public class EstadoFichaService {
         return resposta;
     }
 
+    /**
+     * O personagem falhou contra o medo: recebe o dado de pavor inicial do sistema ou, se já
+     * tinha, o dado sobe um passo (até d12). Mestre e dono.
+     */
+    @Transactional
+    public EstadoFichaResponse aplicarPavor(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        EstadoFicha estado = carregarParaEdicao(mesaId, fichaId, usuarioId);
+        DadoDePavor regra = regraDoPavor(mesaId);
+        Integer antes = estado.getDadoDePavor();
+        int depois = antes == null ? regra.facesIniciais() : PassosDeDado.aumentar(antes);
+        if (antes != null && antes == depois) {
+            throw new EstadoInvalidoException("O dado de pavor já está no máximo (d" + antes + ").");
+        }
+        estado.definirDadoDePavor(depois);
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.PAVOR, "dado_de_pavor",
+                rotuloDoPavor(antes), rotuloDoPavor(depois), antes == null ? "Recebeu pavor" : "Pavor aumentou");
+        return resposta;
+    }
+
+    /** Tira o dado de pavor (o efeito de medo terminou). Mestre e dono. */
+    @Transactional
+    public EstadoFichaResponse removerPavor(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        EstadoFicha estado = carregarParaEdicao(mesaId, fichaId, usuarioId);
+        regraDoPavor(mesaId);
+        return encerrarPavor(mesaId, estado, usuarioId, "Pavor removido");
+    }
+
+    /**
+     * Saiu 1 no dado de pavor: o efeito termina. Chamado pela rolagem, que já conferiu quem pode
+     * rolar com a ficha.
+     */
+    @Transactional
+    public void vencerPavor(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        estados.findByFichaIdAndMesaId(fichaId, mesaId)
+                .filter(estado -> estado.getDadoDePavor() != null)
+                .ifPresent(estado -> encerrarPavor(mesaId, estado, usuarioId, "Venceu o pavor (tirou 1)"));
+    }
+
+    /**
+     * Gasta {@code quantidade} de um recurso da ficha (ex.: PD para controlar o pavor), recusando
+     * se não houver o bastante. Chamado pela rolagem, que já conferiu quem pode rolar com a ficha.
+     */
+    @Transactional
+    public void gastarRecurso(UUID mesaId, UUID fichaId, UUID usuarioId, String chave, int quantidade, String motivo) {
+        if (quantidade <= 0) {
+            return;
+        }
+        EstadoFicha estado = estados.findByFichaIdAndMesaId(fichaId, mesaId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Estado da ficha não encontrado."));
+        FichaCalculada calculada = calculadora.calcular(fichaId);
+        Integer maximo = maximosDeRecursos(calculada).get(chave);
+        if (maximo == null) {
+            throw new EstadoInvalidoException("Recurso desconhecido para esta ficha: " + chave);
+        }
+        Map<String, Integer> gastos = new TreeMap<>(lerRecursosGastos(estado.getRecursosGastos()));
+        int gastoAntes = Math.min(maximo, Math.max(0, gastos.getOrDefault(chave, 0)));
+        int disponivel = maximo - gastoAntes;
+        if (disponivel < quantidade) {
+            throw new EstadoInvalidoException(motivo + " custa " + quantidade + " " + chave.toUpperCase()
+                    + ", e há só " + disponivel + ".");
+        }
+        gastos.put(chave, gastoAntes + quantidade);
+        estado.atualizarRecursosGastos(jsonMapper.writeValueAsString(gastos));
+        salvarEPublicar(mesaId, estado, calculada);
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.RECURSO,
+                chave, disponivel + "/" + maximo, (disponivel - quantidade) + "/" + maximo, motivo);
+    }
+
+    private EstadoFichaResponse encerrarPavor(UUID mesaId, EstadoFicha estado, UUID usuarioId, String motivo) {
+        Integer antes = estado.getDadoDePavor();
+        estado.definirDadoDePavor(null);
+        EstadoFichaResponse resposta = salvarEPublicar(mesaId, estado, calculadora.calcular(estado.getFichaId()));
+        if (antes != null) {
+            historico.registrar(mesaId, estado.getFichaId(), usuarioId, TipoAlteracaoFicha.PAVOR, "dado_de_pavor",
+                    rotuloDoPavor(antes), rotuloDoPavor(null), motivo);
+        }
+        return resposta;
+    }
+
+    private DadoDePavor regraDoPavor(UUID mesaId) {
+        return calculadora.definicaoDaMesa(mesaId)
+                .map(DefinicaoSistema::dadoDePavor)
+                .orElseThrow(() -> new EstadoInvalidoException("O sistema desta mesa não tem dado de pavor."));
+    }
+
+    private static String rotuloDoPavor(Integer faces) {
+        return faces == null ? "sem pavor" : "d" + faces;
+    }
+
     private EstadoFichaResponse salvarEPublicar(UUID mesaId, EstadoFicha estado, FichaCalculada calculada) {
         EstadoFicha salvo = estados.save(estado);
         EstadoFichaResponse resposta = respostaDe(salvo, calculada);
@@ -251,7 +344,8 @@ public class EstadoFichaService {
                 estado.getPvTemporario(),
                 recursos,
                 estado.getAtualizadoEm(),
-                estado.getFotoVersao());
+                estado.getFotoVersao(),
+                estado.getDadoDePavor());
     }
 
     private Map<String, Integer> lerRecursosGastos(String json) {

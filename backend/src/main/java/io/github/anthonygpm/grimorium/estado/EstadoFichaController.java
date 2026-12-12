@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -78,6 +79,21 @@ public class EstadoFichaController {
                                                    @PathVariable UUID fichaId,
                                                    @Valid @RequestBody PvTemporarioRequest pedido) {
         return servico.definirPvTemporario(mesaId, fichaId, principal.getId(), pedido.valor());
+    }
+
+    /** Recebe o dado de pavor; se já tinha, o dado sobe um passo. */
+    @PostMapping("/{fichaId}/pavor")
+    public EstadoFichaResponse aplicarPavor(@AuthenticationPrincipal UsuarioPrincipal principal,
+                                            @PathVariable UUID mesaId,
+                                            @PathVariable UUID fichaId) {
+        return servico.aplicarPavor(mesaId, fichaId, principal.getId());
+    }
+
+    @DeleteMapping("/{fichaId}/pavor")
+    public EstadoFichaResponse removerPavor(@AuthenticationPrincipal UsuarioPrincipal principal,
+                                            @PathVariable UUID mesaId,
+                                            @PathVariable UUID fichaId) {
+        return servico.removerPavor(mesaId, fichaId, principal.getId());
     }
 
     @PutMapping("/{fichaId}/recursos/{chave}")

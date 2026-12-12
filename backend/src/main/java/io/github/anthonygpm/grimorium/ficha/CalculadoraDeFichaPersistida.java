@@ -1,6 +1,7 @@
 package io.github.anthonygpm.grimorium.ficha;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -43,11 +44,17 @@ public class CalculadoraDeFichaPersistida implements CalculadoraDeFicha {
     public FichaCalculada calcular(UUID fichaId) {
         Ficha ficha = fichas.findById(fichaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Ficha não encontrada."));
-        return avaliador.avaliar(fichaId, definicaoDaMesa(ficha.getMesaId()), lerValoresBase(ficha.getValoresBase()));
+        return avaliador.avaliar(fichaId, definicaoDoSistemaDaMesa(ficha.getMesaId()), lerValoresBase(ficha.getValoresBase()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<DefinicaoSistema> definicaoDaMesa(UUID mesaId) {
+        return Optional.of(definicaoDoSistemaDaMesa(mesaId));
     }
 
     /** Definição do sistema usado pela mesa. */
-    DefinicaoSistema definicaoDaMesa(UUID mesaId) {
+    DefinicaoSistema definicaoDoSistemaDaMesa(UUID mesaId) {
         String slug = mesas.findById(mesaId)
                 .orElseThrow(() -> new RecursoNaoEncontradoException("Mesa não encontrada."))
                 .getSistemaSlug();

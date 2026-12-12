@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 
 import type { Rolagem } from '../api.ts'
 import { DadoGirando } from './DadoGirando.tsx'
-import { criticoDe, dadosNaMesa, pavorDe } from './rolagem.ts'
+import { criticoDe, dadosNaMesa, pavorDe, rotuloDoCritico } from './rolagem.ts'
 
 interface Props {
   rolagem: Rolagem | null
@@ -81,7 +81,11 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
             lados={dado.lados}
             valor={dado.valor}
             estilo={dado.pavor ? 'pavor' : estilo}
-            destaque={critico && !dado.pavor && !dado.descartado && dado.lados === 20 ? critico : undefined}
+            destaque={
+              critico && !dado.pavor && (rolagem.critico ? true : !dado.descartado && dado.lados === 20)
+                ? critico
+                : undefined
+            }
             tamanho={tamanho}
             animar={girar && !pousou}
             atrasoMs={i * ENTRE_DADOS_MS}
@@ -95,14 +99,17 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
         <div className="bandeja-quem">
           <strong>{rolagem.autorNome}</strong>
           <span>{rolagem.rotulo ?? rolagem.expressao}</span>
-          {critico && <span className="bandeja-critico">{critico === 'acerto' ? '20 natural!' : '1 natural'}</span>}
+          {critico && <span className="bandeja-critico">{rotuloDoCritico(rolagem, critico)}</span>}
           {pavor && (
             <span className="bandeja-pavor">
-              {pavor.anulouTudo
-                ? `Pavor ${pavor.valor} anulou tudo: falha crítica`
-                : pavor.anulados > 0
-                  ? `Pavor ${pavor.valor} anulou ${pavor.anulados === 1 ? '1 dado' : `${pavor.anulados} dados`}`
-                  : `Pavor ${pavor.valor} não anulou nada`}
+              {pavor.abracado
+                ? `Pavor abraçado: +${pavor.valor} no teste`
+                : pavor.anulouTudo
+                  ? `Pavor ${pavor.valor} anulou tudo`
+                  : pavor.anulados > 0
+                    ? `Pavor ${pavor.valor} anulou ${pavor.anulados === 1 ? '1 dado' : `${pavor.anulados} dados`}`
+                    : `Pavor ${pavor.valor} não anulou nada`}
+              {pavor.passos > 0 && ` (controlado para d${pavor.lados})`}
               {pavor.venceu && '. O medo passa!'}
             </span>
           )}
