@@ -52,6 +52,8 @@ interface OpcaoDeCampo {
   label: string
   /** Modelo declarado pelo sistema; ausente = 1d20 + valor. */
   rolagem?: string
+  /** É um teste: o dado de pavor, se a ficha tiver, rola junto. */
+  teste?: boolean
 }
 
 /** Troca {chave} pelos valores calculados da ficha, como o servidor faz. */
@@ -143,10 +145,21 @@ function ValoresDoGrupo({ grupo, modo, primeiro }: { grupo: GrupoDadosRolados; m
       </span>
     )
   }
+  // Dados anulados pelo dado de pavor aparecem riscados.
+  const restantes = [...grupo.escolhidos]
+  const itens = grupo.valores.map((valor, i) => {
+    const posicao = restantes.indexOf(valor)
+    if (posicao >= 0) {
+      restantes.splice(posicao, 1)
+      return <span key={i}>{valor}</span>
+    }
+    return <s key={i}>{valor}</s>
+  })
+  const juntos = itens.flatMap((item, i) => (i === 0 ? [item] : [' + ', item]))
   return (
     <span>
       {sinal}
-      {grupo.valores.length > 1 ? `(${grupo.valores.join(' + ')})` : grupo.valores[0]}
+      {grupo.valores.length > 1 ? <>({juntos})</> : juntos}
     </span>
   )
 }
@@ -155,14 +168,23 @@ function DetalhesDaRolagem({ rolagem }: { rolagem: Rolagem }) {
   return (
     <span className="rolagem-conta">
       <span>{rolagem.expressao}:</span>
-      {rolagem.dadosRolados.map((grupo, i) => (
-        <ValoresDoGrupo key={i} grupo={grupo} modo={rolagem.modo} primeiro={i === 0} />
-      ))}
+      {rolagem.dadosRolados
+        .filter((grupo) => !grupo.pavor)
+        .map((grupo, i) => (
+          <ValoresDoGrupo key={i} grupo={grupo} modo={rolagem.modo} primeiro={i === 0} />
+        ))}
       {rolagem.modificador !== 0 && (
         <span>
           {rolagem.modificador > 0 ? '+' : '−'} {Math.abs(rolagem.modificador)}
         </span>
       )}
+      {rolagem.dadosRolados
+        .filter((grupo) => grupo.pavor)
+        .map((grupo, i) => (
+          <span key={`pavor-${i}`} className="rolagem-pavor">
+            · pavor d{grupo.lados}: {grupo.valores[0]}
+          </span>
+        ))}
     </span>
   )
 }
@@ -280,7 +302,7 @@ export function PainelRolagens({
     for (const item of [...(definicao?.campos ?? []), ...(definicao?.derivados ?? [])]) {
       rotulosDoSistema[item.chave] = item.rotulo
       if (item.rolagem) {
-        declaradas.push({ value: item.chave, label: item.rotulo, rolagem: item.rolagem })
+        declaradas.push({ value: item.chave, label: item.rotulo, rolagem: item.rolagem, teste: item.teste === true })
       }
     }
     return { opcoesDeCampo: declaradas.length > 0 ? declaradas : CAMPOS_DND5E, rotulos: rotulosDoSistema }
@@ -319,8 +341,16 @@ export function PainelRolagens({
     const base = resolverRolagem(opcao.rolagem, valores)
     return bonus === 0 ? base : `${base}${bonus > 0 ? '+' : ''}${bonus}`
   }
+  // Faces do dado de pavor da ficha escolhida, se o sistema tem pavor e a opção é um teste.
+  function pavorDoCampo(opcao: OpcaoDeCampo | undefined): number | null {
+    const campoDoPavor = definicao?.dadoDePavor?.campo
+    const faces = campoDoPavor && fichaAtivaId ? calculados[fichaAtivaId]?.[campoDoPavor] : undefined
+    return opcao?.teste && faces !== undefined && faces >= 2 ? faces : null
+  }
   const expressaoCampo = expressaoDoCampo(campoAtivo, bonusExtra)
   const expressaoTtsCampo = expressaoDoCampo(ttsCampoAtivo, ttsBonusExtra)
+  const pavorCampo = pavorDoCampo(campoAtivo)
+  const pavorTtsCampo = pavorDoCampo(ttsCampoAtivo)
   const modoCampoEfetivo: ModoRolagem = aceitaVantagem(campoAtivo?.rolagem) ? modoCampo : 'NORMAL'
   const ttsModoEfetivo: ModoRolagem =
     ttsOrigemTipo === 'campo' && !aceitaVantagem(ttsCampoAtivo?.rolagem) ? 'NORMAL' : ttsModo
@@ -330,7 +360,12 @@ export function PainelRolagens({
     if (ttsTipoEfetivo === 'campo') {
       if (ttsCampoAtivo?.rolagem) {
         // Os dados vêm da rolagem declarada, com os valores da ficha (vazio até carregar).
-        return expressaoTtsCampo ? extrairDadosEsperados(expressaoTtsCampo, 'NORMAL') : []
+        if (!expressaoTtsCampo) {
+          return []
+        }
+        const doTeste = extrairDadosEsperados(expressaoTtsCampo, 'NORMAL')
+        // O dado de pavor vem por último, como o servidor espera.
+        return pavorTtsCampo ? [...doTeste, { lados: pavorTtsCampo, rotulo: `pavor d${pavorTtsCampo}` }] : doTeste
       }
       return ttsModoEfetivo === 'NORMAL' ? [{ lados: 20, rotulo: 'd20' }] : [
         { lados: 20, rotulo: 'd20' },
@@ -338,7 +373,7 @@ export function PainelRolagens({
       ]
     }
     return extrairDadosEsperados(ttsExpressao, ttsModoEfetivo)
-  }, [ttsTipoEfetivo, ttsModoEfetivo, ttsExpressao, ttsCampoAtivo, expressaoTtsCampo])
+  }, [ttsTipoEfetivo, ttsModoEfetivo, ttsExpressao, ttsCampoAtivo, expressaoTtsCampo, pavorTtsCampo])
 
   const editSlots = useMemo(() => (editando ? slotsDeRolagemSalva(editando) : []), [editando])
 
@@ -591,6 +626,7 @@ export function PainelRolagens({
                   {campoAtivo?.rolagem && (
                     <Text size="xs" c="dimmed">
                       Rola {expressaoCampo ?? descreverRolagem(campoAtivo.rolagem, rotulos)}
+                      {pavorCampo && ` + dado de pavor d${pavorCampo} (anula os menores)`}
                     </Text>
                   )}
 

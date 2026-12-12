@@ -105,11 +105,15 @@ button.combatente-corpo:hover .combatente-nome { color: var(--color-ouro); }
 .bandeja-dados { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; align-content: center; gap: var(--space-2xs); min-height: 172px; }
 .dado { display: block; transition: opacity var(--dur-short) var(--ease-out), transform var(--dur-short) var(--ease-out); }
 .dado[data-descartado] { opacity: 0.32; transform: scale(0.72); }
+/* Crítico no d20: o dado mantém o estilo de quem rolou e ganha um halo. */
+.dado[data-destaque="acerto"] { filter: drop-shadow(0 0 10px oklch(86% 0.15 88 / 0.9)) drop-shadow(0 0 3px oklch(86% 0.15 88)); }
+.dado[data-destaque="falha"] { filter: drop-shadow(0 0 10px oklch(58% 0.21 28 / 0.9)) drop-shadow(0 0 3px oklch(58% 0.21 28)); }
 .bandeja-resto { padding-left: var(--space-xs); font-weight: 700; }
 .bandeja-legenda { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--space-md); }
 .bandeja-quem { display: grid; min-width: 0; padding-bottom: var(--space-2xs); line-height: 1.35; }
 .bandeja-quem > span { font-size: var(--text-sm); overflow-wrap: anywhere; }
 .bandeja-critico { font-weight: 700; }
+.bandeja-pavor { font-weight: 600; color: var(--color-vermelhao-claro); }
 .bandeja-total { min-height: 0.8em; color: var(--color-ouro); font-family: var(--font-display); font-weight: 700; font-size: var(--text-total); line-height: 0.8; }
 .bandeja[data-critico="acerto"] .bandeja-total { color: var(--color-ouro-tinta); }
 .bandeja[data-critico="falha"] .bandeja-total { color: var(--color-ink); }
@@ -199,3 +203,10 @@ button.combatente-corpo:hover .combatente-nome { color: var(--color-ouro); }
 @media (max-width: 40rem) {
   .grupo-novo > :first-child { flex: 1 1 60%; }
 }
+
+/* "Meus dados": cartões de escolha de estilo. */
+.estilo-dado { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: var(--mantine-spacing-sm); border: 1px solid var(--color-rule); border-radius: var(--mantine-radius-md); text-align: center; transition: border-color var(--dur-short) var(--ease-out), background-color var(--dur-short) var(--ease-out); }
+.estilo-dado:hover { background-color: var(--color-paper-2); }
+.estilo-dado[data-escolhido] { border-color: var(--color-ouro); background-color: var(--color-paper-2); }
+.estilo-dado:focus-visible { outline: 2px solid var(--color-ouro); outline-offset: 2px; }
+.rolagem-pavor { color: var(--color-vermelhao-claro); }

@@ -2,8 +2,8 @@ import { useReducedMotion } from '@mantine/hooks'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Rolagem } from '../api.ts'
-import { DadoGirando, type CorDoDado } from './DadoGirando.tsx'
-import { criticoDe, dadosNaMesa } from './rolagem.ts'
+import { DadoGirando } from './DadoGirando.tsx'
+import { criticoDe, dadosNaMesa, pavorDe } from './rolagem.ts'
 
 interface Props {
   rolagem: Rolagem | null
@@ -68,7 +68,8 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
 
   const pousou = !girar || pousadaId === rolagem.id
   const critico = pousou ? criticoDe(rolagem) : null
-  const cor: CorDoDado = rolagem.secreta ? 'murice' : 'lapis'
+  const estilo = rolagem.autorEstiloDados ?? 'nanquim'
+  const pavor = pousou ? pavorDe(rolagem) : null
   const tamanho = tamanhoDoDado(visiveis.length, compacta)
 
   return (
@@ -79,7 +80,8 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
             key={`${rolagem.id}-${i}`}
             lados={dado.lados}
             valor={dado.valor}
-            cor={critico && !dado.descartado && dado.lados === 20 ? (critico === 'acerto' ? 'ouro' : 'vermelhao') : cor}
+            estilo={dado.pavor ? 'pavor' : estilo}
+            destaque={critico && !dado.pavor && !dado.descartado && dado.lados === 20 ? critico : undefined}
             tamanho={tamanho}
             animar={girar && !pousou}
             atrasoMs={i * ENTRE_DADOS_MS}
@@ -94,6 +96,16 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
           <strong>{rolagem.autorNome}</strong>
           <span>{rolagem.rotulo ?? rolagem.expressao}</span>
           {critico && <span className="bandeja-critico">{critico === 'acerto' ? '20 natural!' : '1 natural'}</span>}
+          {pavor && (
+            <span className="bandeja-pavor">
+              {pavor.anulouTudo
+                ? `Pavor ${pavor.valor} anulou tudo: falha crítica`
+                : pavor.anulados > 0
+                  ? `Pavor ${pavor.valor} anulou ${pavor.anulados === 1 ? '1 dado' : `${pavor.anulados} dados`}`
+                  : `Pavor ${pavor.valor} não anulou nada`}
+              {pavor.venceu && '. O medo passa!'}
+            </span>
+          )}
         </div>
         <output className="bandeja-total" data-pousou={pousou || undefined}>
           {pousou ? rolagem.total : <span className="visually-hidden">Rolando</span>}

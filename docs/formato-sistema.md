@@ -75,6 +75,26 @@ Com Físico 8 e Luta 6, rolar "Luta" vira `1d8+1d6`. O bônus extra informado na
 | Vantagem/desvantagem | Só para rolagens de um único dado; com mais dados, a opção some |
 | Valor que não é dado | Um campo com 0 em `1d{campo}` dá erro na hora de rolar, dizendo como a expressão ficou |
 
+### Dado de pavor
+
+Alguns sistemas rolam um dado extra junto dos testes, que **não soma** e **anula** os dados do teste com resultado menor que o dele (ex.: o dado de pavor do Ordem Paranormal 2). Para isso:
+
+```json
+"dadoDePavor": { "campo": "dado_de_pavor" },
+"campos": [
+  { "chave": "dado_de_pavor", "rotulo": "Dado de pavor", "tipo": "inteiro", "padrao": 0 },
+  { "chave": "luta", "rotulo": "Luta", "tipo": "inteiro", "padrao": 4, "rolagem": "1d{fisico}+1d{luta}", "teste": true }
+]
+```
+
+| Regra | Como funciona |
+| --- | --- |
+| `dadoDePavor.campo` | Campo ou derivado com as faces do dado. Com 0 ou 1, a ficha não tem dado de pavor |
+| `"teste": true` | Marca as rolagens em que o dado rola junto. Só vale com `rolagem` |
+| Anulação | Cada dado do teste **menor** que o dado de pavor é anulado (empate não anula). Se todos forem anulados, o teste vale 0 (falha crítica) |
+| Aparência | O dado de pavor tem visual próprio na mesa, e o histórico mostra os dados anulados riscados |
+| TTS | Ao registrar um teste com pavor, o último valor informado é o do dado de pavor |
+
 ### `recursos`
 
 ```json

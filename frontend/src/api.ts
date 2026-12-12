@@ -7,10 +7,20 @@ export interface StatusResponse {
   horario: string
 }
 
+/** Estilos de dado que cada pessoa escolhe (o dado de pavor tem visual próprio, fora da lista). */
+export type EstiloDeDado =
+  | 'nanquim'
+  | 'classico'
+  | 'galaxia'
+  | 'ornamentado-amarelo'
+  | 'ornamentado-vermelho'
+  | 'ornamentado-azul'
+
 export interface Usuario {
   id: string
   nomeExibicao: string
   email: string | null
+  estiloDados: EstiloDeDado
 }
 
 export interface Provedores {
@@ -144,6 +154,8 @@ export interface GrupoDadosRolados {
   sinal: number
   valores: number[]
   escolhidos: number[]
+  /** Dado de pavor: não soma; anula os dados do teste menores que ele. */
+  pavor?: boolean
 }
 
 export interface Rolagem {
@@ -151,6 +163,8 @@ export interface Rolagem {
   mesaId: string
   autorId: string
   autorNome: string
+  /** Estilo dos dados de quem rolou. */
+  autorEstiloDados?: EstiloDeDado
   fichaId: string | null
   chaveCampo: string | null
   rotulo: string | null
@@ -216,6 +230,8 @@ export interface CampoSistema {
   grupo: string | null
   /** Como a aba "Da ficha" rola este valor (ex.: 1d{fisico}+1d{luta}); sem ela, 1d20 + valor. */
   rolagem?: string | null
+  /** A rolagem é um teste: o dado de pavor, se houver, rola junto. */
+  teste?: boolean | null
 }
 
 export interface DerivadoSistema {
@@ -225,6 +241,8 @@ export interface DerivadoSistema {
   grupo: string | null
   /** Como a aba "Da ficha" rola este valor (ex.: 1d{fisico}+1d{luta}); sem ela, 1d20 + valor. */
   rolagem?: string | null
+  /** A rolagem é um teste: o dado de pavor, se houver, rola junto. */
+  teste?: boolean | null
 }
 
 export interface RecursoSistema {
@@ -244,6 +262,8 @@ export interface DefinicaoSistema {
   campos: CampoSistema[]
   derivados: DerivadoSistema[]
   recursos: RecursoSistema[]
+  /** Campo com as faces do dado de pavor (ex.: Ordem Paranormal 2). */
+  dadoDePavor?: { campo: string } | null
 }
 
 export type ValoresBase = Record<string, number | boolean>
@@ -414,6 +434,8 @@ export const api = {
   status: () => requisitar<StatusResponse>('/api/status'),
   provedores: () => requisitar<Provedores>('/api/auth/provedores'),
   eu: () => requisitar<Usuario>('/api/auth/eu'),
+  definirEstiloDados: (estilo: EstiloDeDado) =>
+    requisitar<Usuario>('/api/auth/eu/estilo-dados', { method: 'PUT', body: JSON.stringify({ estilo }) }),
   cadastrar: (pedido: CadastroPedido) =>
     requisitar<Usuario>('/api/auth/cadastro', { method: 'POST', body: JSON.stringify(pedido) }),
   entrar: (pedido: LoginPedido) =>

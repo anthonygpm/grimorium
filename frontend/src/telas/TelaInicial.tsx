@@ -20,6 +20,7 @@ import { Capitular } from '../componentes/Capitular.tsx'
 import { tintaNaFila } from '../componentes/pigmentos.ts'
 import { TelaMesa } from './TelaMesa.tsx'
 import { TelaSistemas } from './TelaSistemas.tsx'
+import { ModalEstiloDados } from '../componentes/ModalEstiloDados.tsx'
 
 interface Props {
   usuario: Usuario
@@ -27,9 +28,19 @@ interface Props {
   erroConvite?: string | null
   aoLimparErroConvite?: () => void
   aoSair: () => void
+  /** O usuário mudou algo da conta (ex.: estilo dos dados). */
+  aoAtualizarUsuario: (usuario: Usuario) => void
 }
 
-export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroConvite, aoSair }: Props) {
+export function TelaInicial({
+  usuario,
+  mesaInicialId,
+  erroConvite,
+  aoLimparErroConvite,
+  aoSair,
+  aoAtualizarUsuario,
+}: Props) {
+  const [meusDadosAberto, setMeusDadosAberto] = useState(false)
   const [mesas, setMesas] = useState<MesaResumo[]>([])
   const [carregando, setCarregando] = useState(true)
   const [erroLista, setErroLista] = useState<string | null>(null)
@@ -131,11 +142,25 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
         </nav>
         <div className="topo-conta">
           <span>Olá, {usuario.nomeExibicao}</span>
+          <Button variant="subtle" size="xs" onClick={() => setMeusDadosAberto(true)}>
+            Meus dados
+          </Button>
           <Button variant="default" size="xs" onClick={sair} loading={saindo}>
             Sair
           </Button>
         </div>
       </header>
+
+      {meusDadosAberto && (
+        <ModalEstiloDados
+          usuario={usuario}
+          aoFechar={() => setMeusDadosAberto(false)}
+          aoSalvar={(atualizado) => {
+            aoAtualizarUsuario(atualizado)
+            setMeusDadosAberto(false)
+          }}
+        />
+      )}
 
       <main className="pagina-corpo">
         {aba === 'sistemas' && <TelaSistemas />}
