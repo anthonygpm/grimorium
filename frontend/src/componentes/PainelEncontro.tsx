@@ -9,6 +9,7 @@ import {
   type EncontroEstado,
   type EstadoFicha,
   type Papel,
+  urlDaFoto,
 } from '../api.ts'
 import { Capitular } from './Capitular.tsx'
 
@@ -29,6 +30,10 @@ export function PainelEncontro({
   carregando,
   aoAtualizarEncontro,
 }: Props) {
+  const fotoDoCombatente = (fichaId: string | null) => {
+    const estado = fichaId ? estados.find((e) => e.fichaId === fichaId) : undefined
+    return estado ? urlDaFoto(mesaId, estado.fichaId, estado.fotoVersao) : null
+  }
   const [nomeEncontro, setNomeEncontro] = useState('')
   const [fichaIdSelecionada, setFichaIdSelecionada] = useState<string | null>(null)
   const [nomeCombatente, setNomeCombatente] = useState('')
@@ -248,7 +253,11 @@ export function PainelEncontro({
           const conteudo = (
             <>
               <span className="combatente-retrato">
-                <Capitular nome={combatente.nome} tinta={combatente.npc ? 'carvao' : undefined} />
+                <Capitular
+                  nome={combatente.nome}
+                  tinta={combatente.npc ? 'carvao' : undefined}
+                  foto={fotoDoCombatente(combatente.fichaId)}
+                />
                 <span className="combatente-iniciativa">
                   <span className="visually-hidden">Iniciativa </span>
                   {combatente.iniciativa}
