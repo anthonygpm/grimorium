@@ -15,6 +15,9 @@ Um sistema de RPG no Grimorium é um arquivo JSON. O site lê esse arquivo e mon
 | `campos` | sim (≥ 1) | Valores que o jogador preenche |
 | `derivados` | não | Valores calculados por fórmula |
 | `recursos` | não | Coisas que se gastam e recuperam na sessão |
+| `dadoDePavor` | não | Dado que anula os menores nos testes (ver abaixo) |
+| `critico` | não | Regra de crítico dos testes (ver abaixo) |
+| `personagens` | não | Personagens prontos (ver abaixo) |
 
 Propriedades desconhecidas são recusadas, para pegar erros de digitação.
 
@@ -77,23 +80,51 @@ Com Físico 8 e Luta 6, rolar "Luta" vira `1d8+1d6`. O bônus extra informado na
 
 ### Dado de pavor
 
-Alguns sistemas rolam um dado extra junto dos testes, que **não soma** e **anula** os dados do teste com resultado menor que o dele (ex.: o dado de pavor do Ordem Paranormal 2). Para isso:
+Alguns sistemas rolam um dado extra junto dos testes de quem está com medo. Ele **não soma** e **anula** os dados do teste com resultado menor que o dele (ex.: o dado de pavor do Ordem Paranormal 2).
 
 ```json
-"dadoDePavor": { "campo": "dado_de_pavor" },
+"dadoDePavor": { "inicial": 6, "recurso": "pd", "custoControlar": 1, "custoAbracar": 5 },
 "campos": [
-  { "chave": "dado_de_pavor", "rotulo": "Dado de pavor", "tipo": "inteiro", "padrao": 0 },
   { "chave": "luta", "rotulo": "Luta", "tipo": "inteiro", "padrao": 4, "rolagem": "1d{fisico}+1d{luta}", "teste": true }
 ]
 ```
 
+| Propriedade | Padrão | O que é |
+| --- | --- | --- |
+| `inicial` | 6 | Faces do dado ao receber o efeito: 4, 6, 8, 10 ou 12 |
+| `recurso` | nenhum | Recurso gasto para controlar ou abraçar o pavor (ex.: `pd`). Sem ele, as duas opções não aparecem |
+| `custoControlar` | 1 | Custo de cada passo reduzido |
+| `custoAbracar` | 5 | Custo para o dado virar dado bônus |
+| `campo` | | Obsoleto (o dado ficava num campo da ficha). Aceito e ignorado |
+
+Na mesa:
+
 | Regra | Como funciona |
 | --- | --- |
-| `dadoDePavor.campo` | Campo ou derivado com as faces do dado. Com 0 ou 1, a ficha não tem dado de pavor |
+| Quem está com pavor | Fica no estado ao vivo, não na ficha. No card do Grupo, o mestre ou o dono clica em **Aplicar pavor** (dado inicial). Clicar de novo sobe um passo (d6 → d8 → d10 → d12) |
 | `"teste": true` | Marca as rolagens em que o dado rola junto. Só vale com `rolagem` |
 | Anulação | Cada dado do teste **menor** que o dado de pavor é anulado (empate não anula). Se todos forem anulados, o teste vale 0 (falha crítica) |
+| Vencer o pavor | Se o dado de pavor sair 1, o efeito termina e o personagem fica sem o dado |
+| Controlar o pavor | Antes do teste, gasta `custoControlar` do recurso por passo para rolar um dado menor, até d4. Vale só naquele teste |
+| Abraçar o pavor | Antes do teste, gasta `custoAbracar` do recurso para o dado de pavor somar como dado bônus em vez de anular. Vale só naquele teste |
 | Aparência | O dado de pavor tem visual próprio na mesa, e o histórico mostra os dados anulados riscados |
-| TTS | Ao registrar um teste com pavor, o último valor informado é o do dado de pavor |
+| TTS | Ao registrar um teste com pavor, o último valor informado é o do dado de pavor (já com o controle aplicado) |
+
+### Críticos
+
+Para sistemas cujo crítico não é o 20 natural do d20. Vale só nas rolagens com `"teste": true`:
+
+```json
+"critico": { "iguaisMinimo": 6, "falhaTodosUm": true, "descartarMenorCom": 4 }
+```
+
+| Propriedade | O que é |
+| --- | --- |
+| `iguaisMinimo` | Dois ou mais dados iguais com este valor ou mais: **sucesso crítico** |
+| `falhaTodosUm` | Todos os dados em 1: **falha crítica** |
+| `descartarMenorCom` | Com esta quantidade de dados ou mais, o menor fica de fora da conta |
+
+Os dados anulados pelo dado de pavor **contam** para o crítico, porque o pavor só anula na soma. Por isso um par de 6 é sucesso crítico mesmo que o pavor tenha anulado os dois. O dado de pavor em si não conta, a não ser quando foi abraçado. Sem `critico`, a mesa marca o 20 e o 1 naturais do d20.
 
 ### `recursos`
 
