@@ -9,8 +9,11 @@ import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import io.github.anthonygpm.grimorium.erro.AcessoNegadoException;
 import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
@@ -24,6 +27,7 @@ import io.github.anthonygpm.grimorium.historico.TipoAlteracaoFicha;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
+import io.github.anthonygpm.grimorium.realtime.PublicadorDaMesa;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -49,11 +53,19 @@ public class FichaService {
     private final EstadoFichaService estados;
     private final JsonMapper jsonMapper;
     private final HistoricoFichaService historico;
+    private final ApplicationEventPublisher eventos;
+    private final PublicadorDaMesa publicador;
+
+    /** Evento da mesa ao vivo quando uma ficha é excluída (dados: {@code {"fichaId": ...}}). */
+    public static final String EVENTO_FICHA_REMOVIDA = "FICHA_REMOVIDA";
 
     public FichaService(FichaRepository fichas, ParticipacaoRepository participacoes,
                         CalculadoraDeFichaPersistida calculadora, AvaliadorDeFicha avaliador,
                         EstadoFichaService estados, JsonMapper jsonMapper,
-                        HistoricoFichaService historico) {
+                        HistoricoFichaService historico, ApplicationEventPublisher eventos,
+                        PublicadorDaMesa publicador) {
+        this.eventos = eventos;
+        this.publicador = publicador;
         this.fichas = fichas;
         this.participacoes = participacoes;
         this.calculadora = calculadora;
@@ -167,6 +179,59 @@ public class FichaService {
         // Lança ValorBaseInvalidoException (tipo errado) ou ErroDeCalculoException, ambos viram 400.
         avaliador.avaliar(UUID.randomUUID(), sistema, valores);
         return new LinkedHashMap<>(valores);
+    }
+
+    /**
+     * Exclui a ficha por engano ou de vez. O mestre exclui qualquer uma; o jogador, só a própria.
+     * Saem junto o estado ao vivo, o histórico de alterações (cascata no banco) e o combatente no
+     * encontro ativo; as rolagens ficam no histórico da mesa, com o nome que tinham.
+     */
+    @Transactional
+    public void excluir(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        Ficha ficha = buscarVisivel(mesaId, fichaId, usuarioId, participacao);
+        if (participacao.getPapel() != Papel.MESTRE && !ficha.pertenceA(usuarioId)) {
+            throw new AcessoNegadoException("Você só pode excluir a própria ficha.");
+        }
+        fichas.delete(ficha);
+        fichas.flush();
+        eventos.publishEvent(new FichaExcluidaEvent(mesaId, fichaId, ficha.getNome()));
+        // Só depois do commit: se algo falhar, ninguém vê a ficha sumir.
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                publicador.publicar(mesaId, EVENTO_FICHA_REMOVIDA, Map.of("fichaId", fichaId));
+            }
+        });
+    }
+
+    /** O mestre passa a ficha para outro participante, ou a torna NPC ({@code donoId} nulo). */
+    @Transactional
+    public FichaResponse trocarDono(UUID mesaId, UUID fichaId, UUID usuarioId, UUID novoDono) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        if (participacao.getPapel() != Papel.MESTRE) {
+            throw new AcessoNegadoException("Só o mestre troca o dono de uma ficha.");
+        }
+        Ficha ficha = buscarVisivel(mesaId, fichaId, usuarioId, participacao);
+        String nomeDoNovo = "NPC";
+        if (novoDono != null) {
+            nomeDoNovo = participacoes.buscarNaMesa(mesaId, novoDono)
+                    .map(p -> p.getUsuario().getNomeExibicao())
+                    .orElseThrow(() -> new RequisicaoInvalidaException("donoId",
+                            "O novo dono não participa desta mesa."));
+        }
+        if (Objects.equals(ficha.getDonoId(), novoDono)) {
+            return resposta(ficha);
+        }
+        String nomeDoAntigo = ficha.ehNpc() ? "NPC" : participacoes.buscarNaMesa(mesaId, ficha.getDonoId())
+                .map(p -> p.getUsuario().getNomeExibicao())
+                .orElse("ex-participante");
+        ficha.transferir(novoDono);
+        fichas.save(ficha);
+        estados.aoTrocarDono(fichaId, mesaId, novoDono);
+        historico.registrar(mesaId, fichaId, usuarioId, TipoAlteracaoFicha.FICHA,
+                "dono", nomeDoAntigo, nomeDoNovo, "Dono alterado");
+        return resposta(ficha);
     }
 
     private UUID resolverDono(UUID mesaId, UUID usuarioId, Participacao participacao, UUID donoPedido) {

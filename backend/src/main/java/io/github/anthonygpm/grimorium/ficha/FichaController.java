@@ -6,6 +6,7 @@ import java.util.UUID;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +21,7 @@ import io.github.anthonygpm.grimorium.ficha.FichaDtos.AtualizarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.FichaResponse;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.PreVisualizarRequest;
+import io.github.anthonygpm.grimorium.ficha.FichaDtos.TrocarDonoRequest;
 import jakarta.validation.Valid;
 
 @RestController
@@ -60,5 +62,20 @@ public class FichaController {
     public FichaResponse atualizar(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
                                    @PathVariable UUID fichaId, @Valid @RequestBody AtualizarFichaRequest pedido) {
         return servico.atualizar(mesaId, fichaId, principal.getId(), pedido);
+    }
+
+    /** Exclui a ficha: o mestre, qualquer uma; o jogador, só a própria. */
+    @DeleteMapping("/{fichaId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                        @PathVariable UUID fichaId) {
+        servico.excluir(mesaId, fichaId, principal.getId());
+    }
+
+    /** Só o mestre: passa a ficha para outro participante, ou torna NPC com {@code donoId} nulo. */
+    @PutMapping("/{fichaId}/dono")
+    public FichaResponse trocarDono(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                                    @PathVariable UUID fichaId, @RequestBody TrocarDonoRequest pedido) {
+        return servico.trocarDono(mesaId, fichaId, principal.getId(), pedido.donoId());
     }
 }

@@ -425,6 +425,14 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ nome: pedido.nome, valoresBase: pedido.valoresBase }),
     }),
+  excluirFicha: (mesaId: string, fichaId: string) =>
+    requisitar<void>(`/api/mesas/${mesaId}/fichas/${fichaId}`, { method: 'DELETE' }),
+  /** Só o mestre. donoId null = a ficha vira NPC. */
+  trocarDonoFicha: (mesaId: string, fichaId: string, donoId: string | null) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas/${fichaId}/dono`, {
+      method: 'PUT',
+      body: JSON.stringify({ donoId }),
+    }),
   preVisualizarFicha: (mesaId: string, valoresBase: ValoresBase, sinal?: AbortSignal) =>
     requisitar<Record<string, number>>(`/api/mesas/${mesaId}/fichas/pre-visualizar`, {
       method: 'POST',

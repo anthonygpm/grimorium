@@ -59,6 +59,12 @@ public class EstadoFicha {
         this.atualizadoEm = Instant.now();
     }
 
+    /** Acompanha a troca de dono da ficha (null = NPC). */
+    public void transferir(UUID donoId) {
+        this.donoId = donoId;
+        this.atualizadoEm = Instant.now();
+    }
+
     public void renomear(String nomePersonagem) {
         this.nomePersonagem = nomePersonagem;
         this.atualizadoEm = Instant.now();

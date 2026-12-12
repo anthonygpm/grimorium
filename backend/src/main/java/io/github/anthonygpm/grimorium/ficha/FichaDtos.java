@@ -26,6 +26,10 @@ public final class FichaDtos {
     }
 
     /** Substitui nome e valores base de uma vez (campos ausentes voltam ao padrão do sistema). */
+    /** @param donoId participante da mesa que passa a ser dono; null = vira NPC do mestre */
+    public record TrocarDonoRequest(UUID donoId) {
+    }
+
     public record AtualizarFichaRequest(
             @NotBlank @Size(max = 80) String nome,
             @NotNull Map<String, Object> valoresBase) {
