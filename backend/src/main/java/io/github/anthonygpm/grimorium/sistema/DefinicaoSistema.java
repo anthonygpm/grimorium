@@ -43,13 +43,30 @@ public record DefinicaoSistema(
     public record Grupo(String chave, String rotulo) {
     }
 
-    /** Valor base que o jogador preenche. */
+    /**
+     * Valor base que o jogador preenche.
+     *
+     * @param rolagem como a aba "Da ficha" rola este campo (ex.: {@code 1d{fisico}+1d{luta}});
+     *                nulo = 1d20 + valor. Ver {@link ExpressaoDeRolagem}.
+     */
     public record Campo(String chave, String rotulo, TipoCampo tipo, Object padrao,
-                        Integer min, Integer max, String grupo) {
+                        Integer min, Integer max, String grupo, String rolagem) {
+
+        public Campo(String chave, String rotulo, TipoCampo tipo, Object padrao, Integer min, Integer max, String grupo) {
+            this(chave, rotulo, tipo, padrao, min, max, grupo, null);
+        }
     }
 
-    /** Valor calculado por fórmula a partir de campos e de outros derivados. */
-    public record Derivado(String chave, String rotulo, String formula, String grupo) {
+    /**
+     * Valor calculado por fórmula a partir de campos e de outros derivados.
+     *
+     * @param rolagem como a aba "Da ficha" rola este valor; nulo = 1d20 + valor
+     */
+    public record Derivado(String chave, String rotulo, String formula, String grupo, String rolagem) {
+
+        public Derivado(String chave, String rotulo, String formula, String grupo) {
+            this(chave, rotulo, formula, grupo, null);
+        }
     }
 
     /** Recurso que se gasta e recupera durante a sessão (PV, espaços de magia, sanidade...). */

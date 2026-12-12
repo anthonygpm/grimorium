@@ -1,7 +1,9 @@
 package io.github.anthonygpm.grimorium.rolagem;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.PageRequest;
@@ -15,6 +17,7 @@ import io.github.anthonygpm.grimorium.erro.RequisicaoInvalidaException;
 import io.github.anthonygpm.grimorium.estado.EstadoFicha;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaRepository;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
+import io.github.anthonygpm.grimorium.ficha.FichaCalculada;
 import io.github.anthonygpm.grimorium.ficha.ChaveDesconhecidaException;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
@@ -100,7 +103,9 @@ public class RolagemService {
         CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                 pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
 
-        ResultadoRolagem resultado = motor.rolarD20ComModificador(campo.modificador(), pedido.modo());
+        ResultadoRolagem resultado = campo.expressao()
+                .map(expressao -> comContexto(campo, () -> motor.rolarExpressao(expressao, pedido.modo())))
+                .orElseGet(() -> motor.rolarD20ComModificador(campo.modificador(), pedido.modo()));
         String rotulo = normalizarRotulo(pedido.rotulo());
         if (rotulo == null) {
             rotulo = campo.chave().replace('_', ' ');
@@ -131,8 +136,11 @@ public class RolagemService {
             }
             CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                     pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
-            ResultadoRolagem resultado = motor.registrarD20Manual(
-                    campo.modificador(), pedido.modo(), pedido.valoresDados());
+            ResultadoRolagem resultado = campo.expressao()
+                    .map(expressao -> comContexto(campo,
+                            () -> motor.registrarValoresManuais(expressao, pedido.modo(), pedido.valoresDados())))
+                    .orElseGet(() -> motor.registrarD20Manual(
+                            campo.modificador(), pedido.modo(), pedido.valoresDados()));
             String rotulo = normalizarRotulo(pedido.rotulo());
             if (rotulo == null) {
                 rotulo = campo.chave().replace('_', ' ');
@@ -225,7 +233,21 @@ public class RolagemService {
         eventos.publishEvent(new RolagemRemovidaEvent(mesaId, rolagem.getAutorId(), rolagem.isSecreta(), rolagem.getId()));
     }
 
-    private record CampoResolvido(String chave, int modificador) {
+    /**
+     * @param modificador valor do campo + bônus extra, para a rolagem padrão (1d20 + modificador)
+     * @param expressao rolagem declarada pelo sistema, já com os valores da ficha e o bônus extra
+     */
+    private record CampoResolvido(String chave, int modificador, Optional<String> expressao) {
+    }
+
+    /** Erro na expressão declarada pelo sistema: diz qual campo e como ela ficou com os valores da ficha. */
+    private static ResultadoRolagem comContexto(CampoResolvido campo, Supplier<ResultadoRolagem> rolagem) {
+        try {
+            return rolagem.get();
+        } catch (RequisicaoInvalidaException e) {
+            throw new RequisicaoInvalidaException("chave", "A rolagem de \"" + campo.chave() + "\" ficou \""
+                    + campo.expressao().orElse("") + "\" com os valores desta ficha. " + e.getMessage());
+        }
     }
 
     private CampoResolvido resolverCampo(UUID mesaId,
@@ -243,20 +265,32 @@ public class RolagemService {
 
         String chave = chaveBruta.trim();
         int valorCampo;
+        FichaCalculada calculada = calculadora.calcular(fichaId);
         try {
-            valorCampo = calculadora.calcular(fichaId).valor(chave);
+            valorCampo = calculada.valor(chave);
         } catch (ChaveDesconhecidaException e) {
             throw new RequisicaoInvalidaException("chave", e.getMessage());
         }
 
         int bonusExtra = bonusExtraInformado != null ? bonusExtraInformado : 0;
+        Optional<String> expressao = calculada.expressaoDeRolagem(chave).map(declarada -> bonusExtra == 0
+                ? declarada
+                : declarada + (bonusExtra > 0 ? "+" : "") + bonusExtra);
+        if (expressao.isPresent()) {
+            if (Math.abs(bonusExtra) > MotorDeRolagem.MAX_MODIFICADOR) {
+                throw new RequisicaoInvalidaException("bonusExtra",
+                        "Bônus extra deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
+                                + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
+            }
+            return new CampoResolvido(chave, bonusExtra, expressao);
+        }
         long modificadorTotal = (long) valorCampo + bonusExtra;
         if (Math.abs(modificadorTotal) > MotorDeRolagem.MAX_MODIFICADOR) {
             throw new RequisicaoInvalidaException("bonusExtra",
                     "Modificador total deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
                             + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
         }
-        return new CampoResolvido(chave, (int) modificadorTotal);
+        return new CampoResolvido(chave, (int) modificadorTotal, Optional.empty());
     }
 
     private RolagemResponse registrarEPublicar(UUID mesaId,

@@ -16,10 +16,11 @@ import {
   TextInput,
 } from '@mantine/core'
 import { IconDots } from '@tabler/icons-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 
 import {
   api,
+  type DefinicaoSistema,
   ErroApi,
   type EstadoFicha,
   type GrupoDadosRolados,
@@ -42,9 +43,45 @@ interface Props {
   aoRegistrarRolagem: (rolagem: Rolagem) => void
   aoAtualizarRolagem: (rolagem: Rolagem) => void
   aoRemoverRolagem: (rolagemId: string) => void
+  /** Definição do sistema da mesa: diz o que a aba "Da ficha" oferece e como cada item rola. */
+  definicao: DefinicaoSistema | null
 }
 
-const CAMPOS_DND5E = [
+interface OpcaoDeCampo {
+  value: string
+  label: string
+  /** Modelo declarado pelo sistema; ausente = 1d20 + valor. */
+  rolagem?: string
+}
+
+/** Troca {chave} pelos valores calculados da ficha, como o servidor faz. */
+function resolverRolagem(modelo: string, valores: Record<string, number>): string {
+  return modelo
+    .replace(/\{([a-z][a-z0-9_]*)\}/g, (_, chave: string) => String(valores[chave] ?? 0))
+    .replace(/\s+/g, '')
+    .replace(/\+-/g, '-')
+    .replace(/--/g, '+')
+}
+
+/** "1d{fisico}+1d{luta}" vira "1d(Físico) + 1d(Luta)" para mostrar antes de os valores carregarem. */
+function descreverRolagem(modelo: string, rotulos: Record<string, string>): string {
+  return modelo
+    .replace(/\s+/g, '')
+    .replace(/\{([a-z][a-z0-9_]*)\}/g, (_, chave: string) => `(${rotulos[chave] ?? chave})`)
+    .replace(/([+-])/g, ' $1 ')
+    .trim()
+}
+
+/** Vantagem e desvantagem só valem para um único dado (ex.: 1d20+5). */
+function aceitaVantagem(modelo: string | undefined): boolean {
+  if (!modelo) {
+    return true
+  }
+  const dados = modelo.replace(/\s+/g, '').match(/(\d*)d(\{[a-z0-9_]+\}|\d+)/g) ?? []
+  return dados.length === 1 && /^1?d/.test(dados[0])
+}
+
+const CAMPOS_DND5E: OpcaoDeCampo[] = [
   { value: 'iniciativa', label: 'Iniciativa' },
   { value: 'atletismo', label: 'Atletismo (FOR)' },
   { value: 'acrobacia', label: 'Acrobacia (DES)' },
@@ -194,6 +231,7 @@ export function PainelRolagens({
   aoRegistrarRolagem,
   aoAtualizarRolagem,
   aoRemoverRolagem,
+  definicao,
 }: Props) {
   const [expressao, setExpressao] = useState('1d20')
   const [rotuloExpressao, setRotuloExpressao] = useState('')
@@ -235,16 +273,72 @@ export function PainelRolagens({
       ? fichaId
       : (fichasEditaveis[0]?.fichaId ?? null)
 
+  // O que a aba "Da ficha" oferece: o que o sistema declara como rolável; sem nada declarado, a lista do D&D 5e.
+  const { opcoesDeCampo, rotulos } = useMemo(() => {
+    const rotulosDoSistema: Record<string, string> = {}
+    const declaradas: OpcaoDeCampo[] = []
+    for (const item of [...(definicao?.campos ?? []), ...(definicao?.derivados ?? [])]) {
+      rotulosDoSistema[item.chave] = item.rotulo
+      if (item.rolagem) {
+        declaradas.push({ value: item.chave, label: item.rotulo, rolagem: item.rolagem })
+      }
+    }
+    return { opcoesDeCampo: declaradas.length > 0 ? declaradas : CAMPOS_DND5E, rotulos: rotulosDoSistema }
+  }, [definicao])
+  const usaRolagemDeclarada = opcoesDeCampo.some((o) => o.rolagem)
+  const opcaoDe = (chave: string) => opcoesDeCampo.find((o) => o.value === chave) ?? opcoesDeCampo[0]
+  const campoAtivo = opcaoDe(chaveCampo)
+  const ttsCampoAtivo = opcaoDe(ttsChaveCampo)
+
+  // Valores calculados da ficha escolhida, para mostrar a rolagem real (ex.: 1d8+1d6) e os dados do TTS.
+  const [calculados, setCalculados] = useState<Record<string, Record<string, number>>>({})
+  const versaoDosEstados = estados.map((e) => e.atualizadoEm).join('|')
+  useEffect(() => {
+    if (!usaRolagemDeclarada) {
+      return
+    }
+    let ativo = true
+    api
+      .fichasDaMesa(mesaId)
+      .then((fichas) => {
+        if (ativo) {
+          setCalculados(Object.fromEntries(fichas.map((f) => [f.id, f.calculados])))
+        }
+      })
+      .catch(() => undefined)
+    return () => {
+      ativo = false
+    }
+  }, [mesaId, usaRolagemDeclarada, versaoDosEstados])
+
+  function expressaoDoCampo(opcao: OpcaoDeCampo | undefined, bonus: number): string | null {
+    const valores = fichaAtivaId ? calculados[fichaAtivaId] : undefined
+    if (!opcao?.rolagem || !valores) {
+      return null
+    }
+    const base = resolverRolagem(opcao.rolagem, valores)
+    return bonus === 0 ? base : `${base}${bonus > 0 ? '+' : ''}${bonus}`
+  }
+  const expressaoCampo = expressaoDoCampo(campoAtivo, bonusExtra)
+  const expressaoTtsCampo = expressaoDoCampo(ttsCampoAtivo, ttsBonusExtra)
+  const modoCampoEfetivo: ModoRolagem = aceitaVantagem(campoAtivo?.rolagem) ? modoCampo : 'NORMAL'
+  const ttsModoEfetivo: ModoRolagem =
+    ttsOrigemTipo === 'campo' && !aceitaVantagem(ttsCampoAtivo?.rolagem) ? 'NORMAL' : ttsModo
+
   const ttsTipoEfetivo = ttsOrigemTipo === 'campo' && fichaAtivaId ? 'campo' : 'expressao'
   const ttsSlots = useMemo(() => {
     if (ttsTipoEfetivo === 'campo') {
-      return ttsModo === 'NORMAL' ? [{ lados: 20, rotulo: 'd20' }] : [
+      if (ttsCampoAtivo?.rolagem) {
+        // Os dados vêm da rolagem declarada, com os valores da ficha (vazio até carregar).
+        return expressaoTtsCampo ? extrairDadosEsperados(expressaoTtsCampo, 'NORMAL') : []
+      }
+      return ttsModoEfetivo === 'NORMAL' ? [{ lados: 20, rotulo: 'd20' }] : [
         { lados: 20, rotulo: 'd20' },
         { lados: 20, rotulo: 'd20' },
       ]
     }
-    return extrairDadosEsperados(ttsExpressao, ttsModo)
-  }, [ttsTipoEfetivo, ttsModo, ttsExpressao])
+    return extrairDadosEsperados(ttsExpressao, ttsModoEfetivo)
+  }, [ttsTipoEfetivo, ttsModoEfetivo, ttsExpressao, ttsCampoAtivo, expressaoTtsCampo])
 
   const editSlots = useMemo(() => (editando ? slotsDeRolagemSalva(editando) : []), [editando])
 
@@ -279,8 +373,8 @@ export function PainelRolagens({
         ttsTipoEfetivo === 'campo' && fichaAtivaId
           ? {
               fichaId: fichaAtivaId,
-              chave: ttsChaveCampo,
-              modo: ttsModo,
+              chave: ttsCampoAtivo?.value ?? ttsChaveCampo,
+              modo: ttsModoEfetivo,
               bonusExtra: ttsBonusExtra,
               valoresDados: valores,
               rotulo: ttsRotulo.trim() || null,
@@ -289,7 +383,7 @@ export function PainelRolagens({
             }
           : {
               expressao: ttsExpressao.trim(),
-              modo: ttsModo,
+              modo: ttsModoEfetivo,
               valoresDados: valores,
               rotulo: ttsRotulo.trim() || null,
               momentoEspecial: ttsMomentoEspecial,
@@ -378,8 +472,8 @@ export function PainelRolagens({
     try {
       const nova = await api.rolarCampo(mesaId, {
         fichaId: fichaAtivaId,
-        chave: chaveCampo,
-        modo: modoCampo,
+        chave: campoAtivo?.value ?? chaveCampo,
+        modo: modoCampoEfetivo,
         bonusExtra,
         secreta: meuPapel === 'MESTRE' && secretaCampo,
       })
@@ -477,8 +571,8 @@ export function PainelRolagens({
                     />
                     <Select
                       label="Atributo / Perícia"
-                      data={CAMPOS_DND5E}
-                      value={chaveCampo}
+                      data={opcoesDeCampo}
+                      value={campoAtivo?.value ?? null}
                       onChange={(v) => v && setChaveCampo(v)}
                       searchable
                       allowDeselect={false}
@@ -491,18 +585,25 @@ export function PainelRolagens({
                       w={105}
                     />
                     <Button type="submit" loading={rolando}>
-                      Rolar d20
+                      {campoAtivo?.rolagem ? 'Rolar' : 'Rolar d20'}
                     </Button>
                   </Group>
+                  {campoAtivo?.rolagem && (
+                    <Text size="xs" c="dimmed">
+                      Rola {expressaoCampo ?? descreverRolagem(campoAtivo.rolagem, rotulos)}
+                    </Text>
+                  )}
 
                   <Group justify="space-between" align="center" wrap="wrap">
-                    <SegmentedControl
-                      size="xs"
-                      w="100%"
-                      data={OPCOES_MODO}
-                      value={modoCampo}
-                      onChange={(v) => setModoCampo(v as ModoRolagem)}
-                    />
+                    {aceitaVantagem(campoAtivo?.rolagem) && (
+                      <SegmentedControl
+                        size="xs"
+                        w="100%"
+                        data={OPCOES_MODO}
+                        value={modoCampo}
+                        onChange={(v) => setModoCampo(v as ModoRolagem)}
+                      />
+                    )}
                     {meuPapel === 'MESTRE' && (
                       <Checkbox
                         label="Rolagem secreta (só você vê)"
@@ -529,13 +630,15 @@ export function PainelRolagens({
                     value={ttsTipoEfetivo}
                     onChange={(v) => setTtsOrigemTipo(v as 'campo' | 'expressao')}
                   />
-                  <SegmentedControl
-                    size="xs"
-                    w="100%"
-                    data={OPCOES_MODO}
-                    value={ttsModo}
-                    onChange={(v) => setTtsModo(v as ModoRolagem)}
-                  />
+                  {(ttsTipoEfetivo !== 'campo' || aceitaVantagem(ttsCampoAtivo?.rolagem)) && (
+                    <SegmentedControl
+                      size="xs"
+                      w="100%"
+                      data={OPCOES_MODO}
+                      value={ttsModo}
+                      onChange={(v) => setTtsModo(v as ModoRolagem)}
+                    />
+                  )}
                 </Group>
 
                 {ttsTipoEfetivo === 'campo' && fichaAtivaId ? (
@@ -550,8 +653,8 @@ export function PainelRolagens({
                     />
                     <Select
                       label="Ação / Perícia"
-                      data={CAMPOS_DND5E}
-                      value={ttsChaveCampo}
+                      data={opcoesDeCampo}
+                      value={ttsCampoAtivo?.value ?? null}
                       onChange={(v) => v && setTtsChaveCampo(v)}
                       searchable
                       allowDeselect={false}

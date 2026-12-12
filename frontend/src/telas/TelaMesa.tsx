@@ -7,6 +7,7 @@ import {
   ErroApi,
   rotuloSistema,
   type ConviteInfo,
+  type DefinicaoSistema,
   type EncontroEstado,
   type EstadoFicha,
   type MesaDetalhe,
@@ -58,6 +59,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
   const [encontroEstado, setEncontroEstado] = useState<EncontroEstado>({ ativo: false, encontro: null })
   const [carregandoEncontro, setCarregandoEncontro] = useState(true)
   const [rolagens, setRolagens] = useState<Rolagem[]>([])
+  const [definicao, setDefinicao] = useState<DefinicaoSistema | null>(null)
   const [carregandoRolagens, setCarregandoRolagens] = useState(true)
 
   const [aba, setAba] = useState<Aba>('grupo')
@@ -212,6 +214,15 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
           return
         }
         setMesa(dados)
+        // A aba "Da ficha" usa a definição para saber o que rolar e como.
+        api
+          .definicaoSistema(dados.sistema)
+          .then((d) => {
+            if (ativo) {
+              setDefinicao(d)
+            }
+          })
+          .catch(() => undefined)
         if (dados.meuPapel === 'MESTRE') {
           setCarregandoConvite(true)
           api
@@ -512,6 +523,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
                 aoRegistrarRolagem={adicionarRolagemNoHistorico}
                 aoAtualizarRolagem={atualizarRolagemNoHistorico}
                 aoRemoverRolagem={removerRolagemDoHistorico}
+                definicao={definicao}
               />
             </aside>
           </div>
