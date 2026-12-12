@@ -2,7 +2,7 @@ import { useReducedMotion } from '@mantine/hooks'
 import { useEffect, useRef, useState } from 'react'
 
 import type { Rolagem } from '../api.ts'
-import { DadoGirando } from './DadoGirando.tsx'
+import { Dado } from './Dado.tsx'
 import { criticoDe, dadosNaMesa, pavorDe, rotuloDoCritico } from './rolagem.ts'
 
 interface Props {
@@ -15,7 +15,7 @@ interface Props {
 
 const DURACAO_MS = 1300
 const ENTRE_DADOS_MS = 70
-const MAXIMO_DE_DADOS = 8
+const MAXIMO_DE_DADOS = 10
 
 function tamanhoDoDado(quantidade: number, compacta: boolean): number {
   if (compacta) {
@@ -76,7 +76,7 @@ export function BandejaDeDados({ rolagem, animar, aoPousar, compacta = false }: 
     <div className="bandeja" data-compacta={compacta || undefined} data-critico={critico ?? undefined}>
       <div className="bandeja-dados">
         {visiveis.map((dado, i) => (
-          <DadoGirando
+          <Dado
             key={`${rolagem.id}-${i}`}
             lados={dado.lados}
             valor={dado.valor}

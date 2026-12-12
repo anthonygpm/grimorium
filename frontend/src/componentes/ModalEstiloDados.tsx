@@ -1,8 +1,9 @@
-import { Alert, Button, Group, Modal, SimpleGrid, Stack, Text, UnstyledButton } from '@mantine/core'
+import { Alert, Button, Group, Modal, SimpleGrid, Stack, Switch, Text, UnstyledButton } from '@mantine/core'
 import { useState } from 'react'
 
 import { api, ErroApi, type EstiloDeDado, type Usuario } from '../api.ts'
-import { DadoGirando } from '../dados/DadoGirando.tsx'
+import { Dado } from '../dados/Dado.tsx'
+import { definirDados3D, useDados3D } from '../dados/preferencia3d.ts'
 import { ESTILOS } from '../dados/estilos.ts'
 
 interface Props {
@@ -20,6 +21,7 @@ export function ModalEstiloDados({ usuario, aoFechar, aoSalvar }: Props) {
   const [girando, setGirando] = useState<EstiloDeDado | null>(null)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
+  const { escolhido: em3D, disponivel: tem3D } = useDados3D()
 
   async function salvar() {
     setSalvando(true)
@@ -40,6 +42,21 @@ export function ModalEstiloDados({ usuario, aoFechar, aoSalvar }: Props) {
           Escolha como seus dados aparecem. Vale em todas as mesas, e todos veem suas rolagens nesse estilo.
         </Text>
 
+        <Switch
+          label="Dados em 3D"
+          description={
+            tem3D
+              ? 'Vale só neste navegador. Se a mesa ficar lenta neste computador, desligue para voltar ao desenho 2D.'
+              : 'Este navegador não desenha 3D (WebGL), então os dados aparecem no desenho 2D.'
+          }
+          checked={em3D && tem3D}
+          disabled={!tem3D}
+          onChange={(e) => {
+            definirDados3D(e.currentTarget.checked)
+            setGirando(escolhido)
+          }}
+        />
+
         <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="sm">
           {ESTILOS.map((opcao) => (
             <UnstyledButton
@@ -52,7 +69,7 @@ export function ModalEstiloDados({ usuario, aoFechar, aoSalvar }: Props) {
                 setGirando(opcao.valor)
               }}
             >
-              <DadoGirando
+              <Dado
                 // Muda a chave para girar de novo a cada clique.
                 key={girando === opcao.valor ? `${opcao.valor}-gira` : opcao.valor}
                 lados={20}
@@ -73,7 +90,7 @@ export function ModalEstiloDados({ usuario, aoFechar, aoSalvar }: Props) {
         </SimpleGrid>
 
         <Group gap="sm" wrap="nowrap" className="estilo-pavor">
-          <DadoGirando lados={6} valor={6} estilo="pavor" tamanho={64} animar={false} duracaoMs={900} />
+          <Dado lados={6} valor={6} estilo="pavor" tamanho={64} animar={false} duracaoMs={900} />
           <Text size="xs" c="dimmed">
             O dado de pavor (Ordem Paranormal 2) tem um visual próprio, que não se escolhe: ele aparece assim para
             todos sempre que rola junto de um teste.

@@ -16,6 +16,8 @@ export const ESTILOS: OpcaoDeEstilo[] = [
   { valor: 'ornamentado-amarelo', nome: 'Ornamentado amarelo', descricao: 'Faces gravadas em amarelo, arestas pretas.' },
   { valor: 'ornamentado-vermelho', nome: 'Ornamentado vermelho', descricao: 'Faces gravadas em vermelho, arestas pretas.' },
   { valor: 'ornamentado-azul', nome: 'Ornamentado azul', descricao: 'Faces gravadas em azul, arestas pretas.' },
+  { valor: 'ornamentado-verde', nome: 'Ornamentado verde', descricao: 'Faces gravadas em verde, arestas pretas.' },
+  { valor: 'entalhe', nome: 'Entalhe', descricao: 'Preto com gravação branca: filetes, raios e losangos.' },
 ]
 
 /**
@@ -77,6 +79,18 @@ export function pinturaDe(estilo: EstiloVisual, token: Token): Pintura {
       return ornamentado('#c8283f')
     case 'ornamentado-azul':
       return ornamentado('#1f8fd8')
+    case 'ornamentado-verde':
+      return ornamentado('#2fb34a')
+    case 'entalhe':
+      return {
+        corpo: '#0d0d10',
+        aresta: '#e9e6df',
+        espessuraAresta: 0.012,
+        numero: '#f2efe8',
+        anel: '#e9e6df',
+        relevo: 0.8,
+        fonte: 'titulo',
+      }
     case 'pavor':
       return {
         corpo: ['#e4e4e6', '#6a6a70'],
