@@ -2,6 +2,7 @@ package io.github.anthonygpm.grimorium.ficha;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.UUID;
 
 /**
@@ -40,5 +41,13 @@ public interface FichaCalculada {
      */
     default Optional<String> expressaoDeRolagem(String chave) {
         return Optional.empty();
+    }
+
+    /**
+     * Faces do dado de pavor que rola junto ao rolar a chave: só para testes, quando o sistema
+     * declara {@code dadoDePavor} e esta ficha tem um (2 faces ou mais). Vazio = sem dado de pavor.
+     */
+    default OptionalInt dadoDePavor(String chave) {
+        return OptionalInt.empty();
     }
 }

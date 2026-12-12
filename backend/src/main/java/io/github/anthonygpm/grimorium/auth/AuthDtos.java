@@ -2,6 +2,7 @@ package io.github.anthonygpm.grimorium.auth;
 
 import java.util.UUID;
 
+import io.github.anthonygpm.grimorium.usuario.Usuario;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -23,11 +24,16 @@ public final class AuthDtos {
             @NotBlank String senha) {
     }
 
-    public record UsuarioResponse(UUID id, String nomeExibicao, String email) {
+    /** @param estiloDados estilo dos dados escolhido (um de {@code EstilosDeDado.TODOS}) */
+    public record UsuarioResponse(UUID id, String nomeExibicao, String email, String estiloDados) {
 
-        static UsuarioResponse de(UsuarioPrincipal principal) {
-            return new UsuarioResponse(principal.getId(), principal.getNomeExibicao(), principal.getEmail());
+        static UsuarioResponse de(Usuario usuario) {
+            return new UsuarioResponse(usuario.getId(), usuario.getNomeExibicao(), usuario.getEmail(),
+                    usuario.getEstiloDados());
         }
+    }
+
+    public record EstiloDadosRequest(@NotBlank String estilo) {
     }
 
     public record ProvedoresResponse(boolean senha, boolean discord) {

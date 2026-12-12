@@ -19,9 +19,24 @@ public record DefinicaoSistema(
         List<Grupo> grupos,
         List<Campo> campos,
         List<Derivado> derivados,
-        List<Recurso> recursos) {
+        List<Recurso> recursos,
+        DadoDePavor dadoDePavor) {
 
     public static final int FORMATO_ATUAL = 1;
+
+    public DefinicaoSistema(Integer formato, String id, String nome, String versao, String descricao,
+                            List<Grupo> grupos, List<Campo> campos, List<Derivado> derivados, List<Recurso> recursos) {
+        this(formato, id, nome, versao, descricao, grupos, campos, derivados, recursos, null);
+    }
+
+    /**
+     * Dado que rola junto nos testes, não soma e anula os dados do teste menores que ele
+     * (ex.: dado de pavor do Ordem Paranormal 2). Opcional.
+     *
+     * @param campo campo ou derivado com o número de faces do dado; 0 ou 1 = sem dado nesta ficha
+     */
+    public record DadoDePavor(String campo) {
+    }
 
     public List<Grupo> grupos() {
         return grupos == null ? List.of() : grupos;
@@ -48,12 +63,18 @@ public record DefinicaoSistema(
      *
      * @param rolagem como a aba "Da ficha" rola este campo (ex.: {@code 1d{fisico}+1d{luta}});
      *                nulo = 1d20 + valor. Ver {@link ExpressaoDeRolagem}.
+     * @param teste   a rolagem é um teste, e o {@link DadoDePavor} rola junto
      */
     public record Campo(String chave, String rotulo, TipoCampo tipo, Object padrao,
-                        Integer min, Integer max, String grupo, String rolagem) {
+                        Integer min, Integer max, String grupo, String rolagem, Boolean teste) {
 
         public Campo(String chave, String rotulo, TipoCampo tipo, Object padrao, Integer min, Integer max, String grupo) {
-            this(chave, rotulo, tipo, padrao, min, max, grupo, null);
+            this(chave, rotulo, tipo, padrao, min, max, grupo, null, null);
+        }
+
+        /** A rolagem é um teste: o {@link DadoDePavor}, se houver, rola junto. */
+        public boolean ehTeste() {
+            return Boolean.TRUE.equals(teste);
         }
     }
 
@@ -62,10 +83,15 @@ public record DefinicaoSistema(
      *
      * @param rolagem como a aba "Da ficha" rola este valor; nulo = 1d20 + valor
      */
-    public record Derivado(String chave, String rotulo, String formula, String grupo, String rolagem) {
+    public record Derivado(String chave, String rotulo, String formula, String grupo, String rolagem, Boolean teste) {
 
         public Derivado(String chave, String rotulo, String formula, String grupo) {
-            this(chave, rotulo, formula, grupo, null);
+            this(chave, rotulo, formula, grupo, null, null);
+        }
+
+        /** A rolagem é um teste: o {@link DadoDePavor}, se houver, rola junto. */
+        public boolean ehTeste() {
+            return Boolean.TRUE.equals(teste);
         }
     }
 

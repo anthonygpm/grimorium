@@ -76,7 +76,25 @@ public class AvaliadorDeFicha {
             }
         }
 
-        return new ValoresCalculados(fichaId, resultado, rolagens);
+        // Dado de pavor: rola junto nos testes quando a ficha tem um (2 faces ou mais).
+        Map<String, Integer> pavorPorTeste = new HashMap<>();
+        if (sistema.dadoDePavor() != null) {
+            Integer faces = resultado.get(sistema.dadoDePavor().campo());
+            if (faces != null && faces >= 2) {
+                for (Campo campo : sistema.campos()) {
+                    if (campo.ehTeste() && campo.rolagem() != null) {
+                        pavorPorTeste.put(campo.chave(), faces);
+                    }
+                }
+                for (Derivado derivado : sistema.derivados()) {
+                    if (derivado.ehTeste() && derivado.rolagem() != null) {
+                        pavorPorTeste.put(derivado.chave(), faces);
+                    }
+                }
+            }
+        }
+
+        return new ValoresCalculados(fichaId, resultado, rolagens, pavorPorTeste);
     }
 
     private static Object valorDoCampo(Campo campo, Object informado) {

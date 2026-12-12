@@ -107,6 +107,7 @@ export default function App() {
       mesaInicialId={mesaAbertaPorConvite}
       erroConvite={erroConvite}
       aoLimparErroConvite={() => setErroConvite(null)}
+      aoAtualizarUsuario={(usuario) => setSessao({ tipo: 'logado', usuario })}
       aoSair={() => {
         setMesaAbertaPorConvite(null)
         setErroConvite(null)

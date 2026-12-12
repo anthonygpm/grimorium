@@ -160,4 +160,27 @@ class AuthIntegrationTest {
         post("/api/auth/logout", "{}");
         assertThat(get("/api/auth/eu").statusCode()).isEqualTo(401);
     }
+
+    @Test
+    void estiloDosDadosComecaNoPadraoEMudaSoParaUmEstiloConhecido() throws Exception {
+        post("/api/auth/cadastro", cadastro("Estilosa", emailUnico(), "senha-segura"));
+        assertThat(get("/api/auth/eu").body()).contains("\"estiloDados\":\"nanquim\"");
+
+        var valido = put("/api/auth/eu/estilo-dados", "{\"estilo\": \"ornamentado-azul\"}");
+        var invalido = put("/api/auth/eu/estilo-dados", "{\"estilo\": \"pavor\"}");
+
+        assertThat(valido.statusCode()).isEqualTo(200);
+        assertThat(valido.body()).contains("\"estiloDados\":\"ornamentado-azul\"");
+        // O visual do dado de pavor é exclusivo: ninguém escolhe.
+        assertThat(invalido.statusCode()).isEqualTo(400);
+        assertThat(get("/api/auth/eu").body()).contains("\"estiloDados\":\"ornamentado-azul\"");
+    }
+
+    private HttpResponse<String> put(String caminho, String json) throws Exception {
+        var request = HttpRequest.newBuilder(uri(caminho))
+                .header("Content-Type", "application/json")
+                .PUT(HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        return navegador.send(request, HttpResponse.BodyHandlers.ofString());
+    }
 }

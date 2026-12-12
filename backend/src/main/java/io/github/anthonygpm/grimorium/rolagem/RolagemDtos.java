@@ -72,6 +72,7 @@ public final class RolagemDtos {
             UUID mesaId,
             UUID autorId,
             String autorNome,
+            String autorEstiloDados,
             UUID fichaId,
             String chaveCampo,
             String rotulo,

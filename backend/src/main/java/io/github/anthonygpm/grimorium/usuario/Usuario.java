@@ -27,6 +27,9 @@ public class Usuario {
     @Column(name = "discord_id", unique = true, length = 32)
     private String discordId;
 
+    @Column(name = "estilo_dados", nullable = false, length = 24)
+    private String estiloDados = EstilosDeDado.PADRAO;
+
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
@@ -52,6 +55,15 @@ public class Usuario {
         usuario.discordId = discordId;
         usuario.email = email;
         return usuario;
+    }
+
+    /** Um dos {@link EstilosDeDado#TODOS}; quem chama valida. */
+    public void definirEstiloDados(String estiloDados) {
+        this.estiloDados = estiloDados;
+    }
+
+    public String getEstiloDados() {
+        return estiloDados;
     }
 
     public void vincularDiscord(String discordId) {
