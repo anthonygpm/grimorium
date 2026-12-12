@@ -349,6 +349,9 @@ export class ErroApi extends Error {
   }
 }
 
+/** Disparado quando uma chamada da API responde 401 fora do login: a sessão não vale mais. */
+export const EVENTO_SESSAO_EXPIRADA = 'grimorium:sessao-expirada'
+
 async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise<T> {
   const resposta = await fetch(caminho, {
     ...opcoes,
@@ -356,6 +359,11 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
   })
 
   if (!resposta.ok) {
+    // Sessão caiu (expirou ou foi encerrada): o App volta para a tela de entrada.
+    // As rotas de /api/auth respondem 401 de propósito (senha errada, sem login) e ficam de fora.
+    if (resposta.status === 401 && !caminho.startsWith('/api/auth/')) {
+      window.dispatchEvent(new Event(EVENTO_SESSAO_EXPIRADA))
+    }
     const corpo = await resposta.json().catch(() => ({}))
     throw new ErroApi(
       resposta.status,

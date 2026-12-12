@@ -11,6 +11,13 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  session:
+    # As tabelas vêm da migration V13 (Flyway), não do Spring Session.
+    jdbc:
+      initialize-schema: never
+      # Limpeza das sessões vencidas de hora em hora (o padrão é a cada minuto,
+      # o que impediria o banco do Neon de dormir enquanto o servidor estiver acordado).
+      cleanup-cron: "0 0 * * * *"
 
 server:
   # Respeita os cabeçalhos X-Forwarded-* do proxy (Vite em dev, Nginx em produção),

@@ -1,7 +1,7 @@
 import { Center, Loader } from '@mantine/core'
 import { useEffect, useState } from 'react'
 
-import { api, ErroApi, type Usuario } from './api.ts'
+import { api, ErroApi, EVENTO_SESSAO_EXPIRADA, type Usuario } from './api.ts'
 import { TelaEntrada } from './telas/TelaEntrada.tsx'
 import { TelaInicial } from './telas/TelaInicial.tsx'
 
@@ -28,6 +28,19 @@ export default function App() {
   const [convitePendente, setConvitePendente] = useState<string | null>(() => obterConviteInicial())
   const [mesaAbertaPorConvite, setMesaAbertaPorConvite] = useState<string | null>(null)
   const [erroConvite, setErroConvite] = useState<string | null>(null)
+
+  const [sessaoExpirou, setSessaoExpirou] = useState(false)
+
+  // Se a sessão cair no meio do uso, volta para a tela de entrada com um aviso.
+  useEffect(() => {
+    const aoExpirar = () => {
+      setSessaoExpirou(true)
+      setMesaAbertaPorConvite(null)
+      setSessao({ tipo: 'anonimo' })
+    }
+    window.addEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar)
+    return () => window.removeEventListener(EVENTO_SESSAO_EXPIRADA, aoExpirar)
+  }, [])
 
   // Ao abrir o site, descobre se já existe sessão (cookie) válida.
   useEffect(() => {
@@ -79,7 +92,11 @@ export default function App() {
     return (
       <TelaEntrada
         conviteToken={convitePendente}
-        aoEntrar={(usuario) => setSessao({ tipo: 'logado', usuario })}
+        sessaoExpirou={sessaoExpirou}
+        aoEntrar={(usuario) => {
+          setSessaoExpirou(false)
+          setSessao({ tipo: 'logado', usuario })
+        }}
       />
     )
   }
