@@ -45,6 +45,10 @@ public class EstadoFicha {
     @Column(name = "foto_versao")
     private Long fotoVersao;
 
+    /** Faces do dado de pavor que rola junto nos testes; nulo = sem pavor. */
+    @Column(name = "dado_de_pavor")
+    private Integer dadoDePavor;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -60,6 +64,15 @@ public class EstadoFicha {
         this.pvAtual = Math.max(0, pvInicial);
         this.pvTemporario = 0;
         this.recursosGastos = "{}";
+        this.atualizadoEm = Instant.now();
+    }
+
+    public Integer getDadoDePavor() {
+        return dadoDePavor;
+    }
+
+    public void definirDadoDePavor(Integer faces) {
+        this.dadoDePavor = faces;
         this.atualizadoEm = Instant.now();
     }
 

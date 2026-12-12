@@ -17,6 +17,11 @@ import io.github.anthonygpm.grimorium.erro.RecursoNaoEncontradoException;
 import io.github.anthonygpm.grimorium.erro.RequisicaoInvalidaException;
 import io.github.anthonygpm.grimorium.estado.EstadoFicha;
 import io.github.anthonygpm.grimorium.estado.EstadoFichaRepository;
+import io.github.anthonygpm.grimorium.estado.EstadoFichaService;
+import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema;
+import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Critico;
+import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.DadoDePavor;
+import io.github.anthonygpm.grimorium.sistema.PassosDeDado;
 import io.github.anthonygpm.grimorium.ficha.CalculadoraDeFicha;
 import io.github.anthonygpm.grimorium.ficha.FichaCalculada;
 import io.github.anthonygpm.grimorium.usuario.EstilosDeDado;
@@ -51,6 +56,7 @@ public class RolagemService {
     private final JsonMapper jsonMapper;
     private final ApplicationEventPublisher eventos;
     private final UsuarioRepository usuarios;
+    private final EstadoFichaService estadoService;
 
     public RolagemService(RolagemRepository rolagens,
                           ParticipacaoRepository participacoes,
@@ -59,8 +65,10 @@ public class RolagemService {
                           MotorDeRolagem motor,
                           JsonMapper jsonMapper,
                           ApplicationEventPublisher eventos,
-                          UsuarioRepository usuarios) {
+                          UsuarioRepository usuarios,
+                          EstadoFichaService estadoService) {
         this.usuarios = usuarios;
+        this.estadoService = estadoService;
         this.rolagens = rolagens;
         this.participacoes = participacoes;
         this.estados = estados;
@@ -110,13 +118,17 @@ public class RolagemService {
         CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                 pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
 
+        PavorDoTeste pavor = prepararPavor(mesaId, autor, pedido.fichaId(), campo,
+                pedido.controlarPavor(), pedido.abracarPavor());
         ResultadoRolagem teste = campo.expressao()
                 .map(expressao -> comContexto(campo, () -> motor.rolarExpressao(expressao, pedido.modo())))
                 .orElseGet(() -> motor.rolarD20ComModificador(campo.modificador(), pedido.modo()));
-        // Dado de pavor (se o sistema declara e a ficha tem): rola junto e anula os menores.
-        ResultadoRolagem resultado = campo.pavor().isPresent()
-                ? motor.rolarComPavor(teste, campo.pavor().getAsInt())
-                : teste;
+        // Dado de pavor (de quem está com ele): rola junto e anula os menores, ou soma se abraçado.
+        ResultadoRolagem resultado = pavor.faces().isEmpty()
+                ? teste
+                : pavor.abracado()
+                        ? motor.rolarPavorComoBonus(teste, pavor.faces().getAsInt())
+                        : motor.rolarComPavor(teste, pavor.faces().getAsInt());
         String rotulo = normalizarRotulo(pedido.rotulo());
         if (rotulo == null) {
             rotulo = campo.chave().replace('_', ' ');
@@ -131,7 +143,8 @@ public class RolagemService {
                 resultado,
                 OrigemRolagem.SITE,
                 secreta,
-                false);
+                false,
+                concluirTeste(mesaId, autor, pedido.fichaId(), campo, pavor, resultado));
     }
 
     @Transactional
@@ -147,9 +160,11 @@ public class RolagemService {
             }
             CampoResolvido campo = resolverCampo(mesaId, autor, participacao,
                     pedido.fichaId(), pedido.chave(), pedido.bonusExtra());
+            PavorDoTeste pavor = prepararPavor(mesaId, autor, pedido.fichaId(), campo,
+                    pedido.controlarPavor(), pedido.abracarPavor());
             // Com dado de pavor, o último valor informado é o dele.
             List<Integer> valores = pedido.valoresDados() == null ? List.of() : pedido.valoresDados();
-            boolean comPavor = campo.pavor().isPresent();
+            boolean comPavor = pavor.faces().isPresent();
             if (comPavor && valores.size() < 2) {
                 throw new RequisicaoInvalidaException("valoresDados",
                         "Informe os valores dos dados do teste e, por último, o do dado de pavor.");
@@ -160,9 +175,11 @@ public class RolagemService {
                             () -> motor.registrarValoresManuais(expressao, pedido.modo(), valoresDoTeste)))
                     .orElseGet(() -> motor.registrarD20Manual(
                             campo.modificador(), pedido.modo(), valoresDoTeste));
-            ResultadoRolagem resultado = comPavor
-                    ? motor.aplicarPavor(teste, campo.pavor().getAsInt(), valores.getLast())
-                    : teste;
+            ResultadoRolagem resultado = !comPavor
+                    ? teste
+                    : pavor.abracado()
+                            ? motor.aplicarPavorComoBonus(teste, pavor.faces().getAsInt(), valores.getLast())
+                            : motor.aplicarPavor(teste, pavor.faces().getAsInt(), valores.getLast());
             String rotulo = normalizarRotulo(pedido.rotulo());
             if (rotulo == null) {
                 rotulo = campo.chave().replace('_', ' ');
@@ -176,7 +193,8 @@ public class RolagemService {
                     resultado,
                     OrigemRolagem.TTS,
                     secreta,
-                    momentoEspecial);
+                    momentoEspecial,
+                    concluirTeste(mesaId, autor, pedido.fichaId(), campo, pavor, resultado));
         }
 
         if (pedido.expressao() == null || pedido.expressao().isBlank()) {
@@ -230,11 +248,17 @@ public class RolagemService {
             ResultadoRolagem recalculado = motor.registrarValoresManuais(rolagem.getExpressao(), rolagem.getModo(),
                     pavor.isPresent() ? valores.subList(0, valores.size() - 1) : valores);
             if (pavor.isPresent()) {
-                recalculado = motor.aplicarPavor(recalculado, pavor.get().lados(), valores.getLast());
+                recalculado = rolagem.isPavorAbracado()
+                        ? motor.aplicarPavorComoBonus(recalculado, pavor.get().lados(), valores.getLast())
+                        : motor.aplicarPavor(recalculado, pavor.get().lados(), valores.getLast());
             }
             grupos = recalculado.grupos();
             dadosJson = jsonMapper.writeValueAsString(grupos);
             total = recalculado.total();
+            if (ehTeste(mesaId, rolagem, pavor.isPresent())) {
+                Critico regra = calculadora.definicaoDaMesa(mesaId).map(DefinicaoSistema::critico).orElse(null);
+                rolagem.definirCritico(Criticos.avaliar(regra, grupos));
+            }
         }
 
         String novoRotulo = pedido.rotulo() != null ? normalizarRotulo(pedido.rotulo()) : rolagem.getRotulo();
@@ -268,9 +292,94 @@ public class RolagemService {
     /**
      * @param modificador valor do campo + bônus extra, para a rolagem padrão (1d20 + modificador)
      * @param expressao rolagem declarada pelo sistema, já com os valores da ficha e o bônus extra
-     * @param pavor faces do dado de pavor que rola junto (só em testes de fichas com pavor)
+     * @param teste     a rolagem é um teste: pavor e críticos valem
+     * @param pavor     faces do dado de pavor de quem está com ele (só em testes)
+     * @param regraDoPavor dado de pavor do sistema, se houver
+     * @param critico   críticos do sistema, se houver
      */
-    private record CampoResolvido(String chave, int modificador, Optional<String> expressao, OptionalInt pavor) {
+    private record CampoResolvido(String chave, int modificador, Optional<String> expressao, boolean teste,
+                                  OptionalInt pavor, DadoDePavor regraDoPavor, Critico critico) {
+    }
+
+    /** O dado de pavor deste teste, já com o controle aplicado. */
+    private record PavorDoTeste(OptionalInt faces, int passos, boolean abracado) {
+        static final PavorDoTeste NENHUM = new PavorDoTeste(OptionalInt.empty(), 0, false);
+    }
+
+    /** O que o teste rendeu além do total: crítico e o que o pavor fez. */
+    private record DesfechoDoTeste(String critico, int pavorPassos, boolean pavorAbracado, boolean pavorVencido) {
+        static final DesfechoDoTeste NENHUM = new DesfechoDoTeste(null, 0, false, false);
+    }
+
+    /**
+     * Controlar o Pavor (gasta o recurso por passo, até d4) ou Abraçar o Pavor (gasta o recurso
+     * e o dado vira dado bônus). Vale só neste teste; o dado do personagem não muda.
+     */
+    private PavorDoTeste prepararPavor(UUID mesaId, UsuarioPrincipal autor, UUID fichaId, CampoResolvido campo,
+                                       Integer controlarInformado, Boolean abracarInformado) {
+        int passos = controlarInformado == null ? 0 : controlarInformado;
+        boolean abracar = Boolean.TRUE.equals(abracarInformado);
+        if (campo.pavor().isEmpty()) {
+            if (passos > 0 || abracar) {
+                throw new RequisicaoInvalidaException("controlarPavor",
+                        "Este teste não tem dado de pavor para controlar ou abraçar.");
+            }
+            return PavorDoTeste.NENHUM;
+        }
+        int faces = campo.pavor().getAsInt();
+        if (passos == 0 && !abracar) {
+            return new PavorDoTeste(campo.pavor(), 0, false);
+        }
+        if (passos > 0 && abracar) {
+            throw new RequisicaoInvalidaException("controlarPavor", "Escolha controlar ou abraçar o pavor, não os dois.");
+        }
+        DadoDePavor regra = campo.regraDoPavor();
+        if (regra.recurso() == null) {
+            throw new RequisicaoInvalidaException("controlarPavor",
+                    "O sistema desta mesa não diz qual recurso controla o pavor.");
+        }
+        if (abracar) {
+            estadoService.gastarRecurso(mesaId, fichaId, autor.getId(), regra.recurso(), regra.custoDeAbracar(),
+                    "Abraçar o pavor");
+            return new PavorDoTeste(campo.pavor(), 0, true);
+        }
+        if (passos > PassosDeDado.passosAteOMinimo(faces)) {
+            throw new RequisicaoInvalidaException("controlarPavor", "O dado de pavor d" + faces
+                    + " desce no máximo " + PassosDeDado.passosAteOMinimo(faces) + " passo(s), até d4.");
+        }
+        estadoService.gastarRecurso(mesaId, fichaId, autor.getId(), regra.recurso(),
+                passos * regra.custoDeControlar(), "Controlar o pavor");
+        return new PavorDoTeste(OptionalInt.of(PassosDeDado.reduzir(faces, passos)), passos, false);
+    }
+
+    /** Crítico do teste e, se o dado de pavor saiu 1, o fim do efeito de medo. */
+    private DesfechoDoTeste concluirTeste(UUID mesaId, UsuarioPrincipal autor, UUID fichaId, CampoResolvido campo,
+                                          PavorDoTeste pavor, ResultadoRolagem resultado) {
+        if (!campo.teste()) {
+            return DesfechoDoTeste.NENHUM;
+        }
+        boolean vencido = !pavor.abracado() && resultado.grupos().stream()
+                .anyMatch(g -> g.pavor() && g.valores().contains(1));
+        if (vencido) {
+            estadoService.vencerPavor(mesaId, fichaId, autor.getId());
+        }
+        return new DesfechoDoTeste(Criticos.avaliar(campo.critico(), resultado.grupos()),
+                pavor.passos(), pavor.abracado(), vencido);
+    }
+
+    /** Ao editar uma rolagem do TTS: ela era um teste (tinha pavor, crítico ou é de um campo de teste)? */
+    private boolean ehTeste(UUID mesaId, Rolagem rolagem, boolean tinhaPavor) {
+        if (tinhaPavor || rolagem.getCritico() != null) {
+            return true;
+        }
+        if (rolagem.getFichaId() == null || rolagem.getChaveCampo() == null) {
+            return false;
+        }
+        try {
+            return calculadora.calcular(rolagem.getFichaId()).ehTeste(rolagem.getChaveCampo());
+        } catch (RecursoNaoEncontradoException e) {
+            return false;
+        }
     }
 
     /** Erro na expressão declarada pelo sistema: diz qual campo e como ela ficou com os valores da ficha. */
@@ -315,7 +424,7 @@ public class RolagemService {
                         "Bônus extra deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
                                 + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
             }
-            return new CampoResolvido(chave, bonusExtra, expressao, calculada.dadoDePavor(chave));
+            return comRegras(mesaId, estado, chave, bonusExtra, expressao, calculada.ehTeste(chave));
         }
         long modificadorTotal = (long) valorCampo + bonusExtra;
         if (Math.abs(modificadorTotal) > MotorDeRolagem.MAX_MODIFICADOR) {
@@ -323,7 +432,18 @@ public class RolagemService {
                     "Modificador total deve ficar entre -" + MotorDeRolagem.MAX_MODIFICADOR
                             + " e +" + MotorDeRolagem.MAX_MODIFICADOR + ".");
         }
-        return new CampoResolvido(chave, (int) modificadorTotal, Optional.empty(), calculada.dadoDePavor(chave));
+        return comRegras(mesaId, estado, chave, (int) modificadorTotal, Optional.empty(), calculada.ehTeste(chave));
+    }
+
+    private CampoResolvido comRegras(UUID mesaId, EstadoFicha estado, String chave, int modificador,
+                                     Optional<String> expressao, boolean teste) {
+        Optional<DefinicaoSistema> definicao = teste ? calculadora.definicaoDaMesa(mesaId) : Optional.empty();
+        DadoDePavor regraDoPavor = definicao.map(DefinicaoSistema::dadoDePavor).orElse(null);
+        Critico critico = definicao.map(DefinicaoSistema::critico).orElse(null);
+        OptionalInt pavor = regraDoPavor != null && estado.getDadoDePavor() != null
+                ? OptionalInt.of(estado.getDadoDePavor())
+                : OptionalInt.empty();
+        return new CampoResolvido(chave, modificador, expressao, teste, pavor, regraDoPavor, critico);
     }
 
     private RolagemResponse registrarEPublicar(UUID mesaId,
@@ -335,6 +455,20 @@ public class RolagemService {
                                                OrigemRolagem origem,
                                                boolean secreta,
                                                boolean momentoEspecial) {
+        return registrarEPublicar(mesaId, autor, fichaId, chaveCampo, rotulo, resultado, origem, secreta,
+                momentoEspecial, DesfechoDoTeste.NENHUM);
+    }
+
+    private RolagemResponse registrarEPublicar(UUID mesaId,
+                                               UsuarioPrincipal autor,
+                                               UUID fichaId,
+                                               String chaveCampo,
+                                               String rotulo,
+                                               ResultadoRolagem resultado,
+                                               OrigemRolagem origem,
+                                               boolean secreta,
+                                               boolean momentoEspecial,
+                                               DesfechoDoTeste desfecho) {
         String dadosJson = jsonMapper.writeValueAsString(resultado.grupos());
         Rolagem nova = new Rolagem(
                 mesaId,
@@ -354,6 +488,8 @@ public class RolagemService {
         nova.definirEstiloDoAutor(usuarios.findById(autor.getId())
                 .map(Usuario::getEstiloDados)
                 .orElse(EstilosDeDado.PADRAO));
+        nova.definirCritico(desfecho.critico());
+        nova.definirPavor(desfecho.pavorPassos(), desfecho.pavorAbracado(), desfecho.pavorVencido());
         Rolagem salvo = rolagens.save(nova);
 
         RolagemResponse resposta = respostaDe(salvo, resultado.grupos());
@@ -402,6 +538,10 @@ public class RolagemService {
                 rolagem.getTotal(),
                 rolagem.isSecreta(),
                 rolagem.isMomentoEspecial(),
-                rolagem.getCriadoEm());
+                rolagem.getCriadoEm(),
+                rolagem.getCritico(),
+                rolagem.getPavorPassos(),
+                rolagem.isPavorAbracado(),
+                rolagem.isPavorVencido());
     }
 }

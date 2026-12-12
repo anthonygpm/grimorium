@@ -34,7 +34,9 @@ public final class RolagemDtos {
             ModoRolagem modo,
             @Min(-10_000) @Max(10_000) Integer bonusExtra,
             @Size(max = 80) String rotulo,
-            Boolean secreta) {
+            Boolean secreta,
+            @Min(0) @Max(4) Integer controlarPavor,
+            Boolean abracarPavor) {
 
         boolean ehSecreta() {
             return Boolean.TRUE.equals(secreta);
@@ -50,7 +52,9 @@ public final class RolagemDtos {
             @NotEmpty @Size(max = 100) List<@NotNull Integer> valoresDados,
             @Size(max = 80) String rotulo,
             Boolean momentoEspecial,
-            Boolean secreta) {
+            Boolean secreta,
+            @Min(0) @Max(4) Integer controlarPavor,
+            Boolean abracarPavor) {
 
         boolean ehSecreta() {
             return Boolean.TRUE.equals(secreta);
@@ -84,6 +88,10 @@ public final class RolagemDtos {
             int total,
             boolean secreta,
             boolean momentoEspecial,
-            Instant criadoEm) {
+            Instant criadoEm,
+            String critico,
+            int pavorPassos,
+            boolean pavorAbracado,
+            boolean pavorVencido) {
     }
 }

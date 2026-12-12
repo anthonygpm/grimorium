@@ -40,14 +40,15 @@ class RolagemDeclaradaPeloSistemaIntegrationTest {
                 { "chave": "fisico", "rotulo": "Físico", "tipo": "inteiro", "padrao": 6, "min": 4, "max": 20 },
                 { "chave": "luta", "rotulo": "Luta", "tipo": "inteiro", "padrao": 4, "min": 4, "max": 20,
                   "rolagem": "1d{fisico}+1d{luta}", "teste": true },
-                { "chave": "bonus_arma", "rotulo": "Bônus da arma", "tipo": "inteiro", "padrao": 0 },
-                { "chave": "dado_de_pavor", "rotulo": "Dado de pavor", "tipo": "inteiro", "padrao": 0 }
+                { "chave": "bonus_arma", "rotulo": "Bônus da arma", "tipo": "inteiro", "padrao": 0 }
               ],
               "derivados": [
                 { "chave": "dano", "rotulo": "Dano", "formula": "bonus_arma", "rolagem": "1d{luta}+{bonus_arma}" }
               ],
-              "recursos": [ { "chave": "pv", "rotulo": "Pontos de vida", "maximo": "10" } ],
-              "dadoDePavor": { "campo": "dado_de_pavor" }
+              "recursos": [ { "chave": "pv", "rotulo": "Pontos de vida", "maximo": "10" },
+                            { "chave": "pd", "rotulo": "Pontos de determinação", "maximo": "12" } ],
+              "dadoDePavor": { "inicial": 6, "recurso": "pd", "custoControlar": 1, "custoAbracar": 5 },
+              "critico": { "iguaisMinimo": 6, "falhaTodosUm": true, "descartarMenorCom": 4 }
             }""";
 
     private URI uri(String caminho) {
@@ -73,7 +74,7 @@ class RolagemDeclaradaPeloSistemaIntegrationTest {
         return prepararMesa(0);
     }
 
-    /** Como {@link #prepararMesa()}, com um dado de pavor de {@code pavor} faces (0 = sem pavor). */
+    /** Como {@link #prepararMesa()}, já com um dado de pavor de {@code pavor} faces (0 = sem pavor). */
     private Mesa prepararMesa(int pavor) throws Exception {
         var cliente = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
         criado(post(cliente, "/api/auth/cadastro", """
@@ -85,9 +86,34 @@ class RolagemDeclaradaPeloSistemaIntegrationTest {
                 "{\"nome\": \"Pântano\", \"sistema\": \"" + sistema + "\"}")).get("id").asString();
         String url = "/api/mesas/" + mesaId;
         String fichaId = criado(post(cliente, url + "/fichas", """
-                {"nome": "Malik", "valoresBase": {"fisico": 8, "luta": 6, "bonus_arma": 2, "dado_de_pavor": %d}}"""
-                .formatted(pavor))).get("id").asString();
+                {"nome": "Malik", "valoresBase": {"fisico": 8, "luta": 6, "bonus_arma": 2}}"""))
+                .get("id").asString();
+        // Aplicar dá d6; cada aplicação a mais sobe um passo.
+        for (int faces = 6; faces <= pavor; faces += 2) {
+            assertThat(post(cliente, url + "/estados/" + fichaId + "/pavor", "").statusCode()).isEqualTo(200);
+        }
         return new Mesa(cliente, url, fichaId);
+    }
+
+    private JsonNode estado(Mesa mesa) throws Exception {
+        var resposta = mesa.cliente().send(HttpRequest.newBuilder(uri(mesa.url() + "/estados"))
+                .GET().build(), HttpResponse.BodyHandlers.ofString());
+        assertThat(resposta.statusCode()).isEqualTo(200);
+        for (JsonNode estado : json.readTree(resposta.body())) {
+            if (estado.get("fichaId").asString().equals(mesa.fichaId())) {
+                return estado;
+            }
+        }
+        throw new AssertionError("Estado da ficha não encontrado");
+    }
+
+    private static int disponivel(JsonNode estado, String recurso) {
+        for (JsonNode r : estado.get("recursos")) {
+            if (r.get("chave").asString().equals(recurso)) {
+                return r.get("disponivel").asInt();
+            }
+        }
+        throw new AssertionError("Sem recurso " + recurso);
     }
 
     private static List<Integer> faces(JsonNode rolagem) {
@@ -224,5 +250,125 @@ class RolagemDeclaradaPeloSistemaIntegrationTest {
                 "{\"expressao\": \"1d20\"}"));
 
         assertThat(rolagem.get("autorEstiloDados").asString()).isEqualTo("galaxia");
+    }
+
+    @Test
+    void aplicarDaOPavorInicialAplicarDeNovoSobeUmPassoERemoverTira() throws Exception {
+        var mesa = prepararMesa();
+        String pavor = mesa.url() + "/estados/" + mesa.fichaId() + "/pavor";
+
+        assertThat(estado(mesa).get("dadoDePavor").isNull()).isTrue();
+        assertThat(json.readTree(post(mesa.cliente(), pavor, "").body()).get("dadoDePavor").asInt()).isEqualTo(6);
+        assertThat(json.readTree(post(mesa.cliente(), pavor, "").body()).get("dadoDePavor").asInt()).isEqualTo(8);
+        post(mesa.cliente(), pavor, "");
+        post(mesa.cliente(), pavor, "");
+        assertThat(estado(mesa).get("dadoDePavor").asInt()).isEqualTo(12);
+        assertThat(post(mesa.cliente(), pavor, "").statusCode()).isEqualTo(400);
+
+        var removido = mesa.cliente().send(HttpRequest.newBuilder(uri(pavor)).DELETE().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertThat(removido.statusCode()).isEqualTo(200);
+        assertThat(estado(mesa).get("dadoDePavor").isNull()).isTrue();
+    }
+
+    @Test
+    void outroJogadorNaoAplicaPavorNaFichaAlheia() throws Exception {
+        var mesa = prepararMesa();
+        var intruso = HttpClient.newBuilder().cookieHandler(new CookieManager()).build();
+        criado(post(intruso, "/api/auth/cadastro", """
+                {"nomeExibicao": "Intruso", "email": "intruso-%s@grimorium.dev", "senha": "senha-segura"}"""
+                .formatted(UUID.randomUUID())));
+
+        var resposta = post(intruso, mesa.url() + "/estados/" + mesa.fichaId() + "/pavor", "");
+
+        assertThat(resposta.statusCode()).isIn(403, 404);
+    }
+
+    @Test
+    void tirar1NoDadoDePavorVenceOMedo() throws Exception {
+        var mesa = prepararMesa(6);
+
+        var rolagem = registrarTts(mesa, "luta", "[5, 3, 1]");
+
+        assertThat(rolagem.get("pavorVencido").asBoolean()).isTrue();
+        assertThat(estado(mesa).get("dadoDePavor").isNull()).isTrue();
+        var seguinte = registrarTts(mesa, "luta", "[5, 3]");
+        assertThat(faces(seguinte)).containsExactly(8, 6);
+    }
+
+    @Test
+    void controlarOPavorGastaPdPorPassoSoNaqueleTeste() throws Exception {
+        var mesa = prepararMesa(8);
+
+        var controlado = criado(post(mesa.cliente(), mesa.url() + "/rolagens/tts", """
+                {"fichaId": "%s", "chave": "luta", "valoresDados": [5, 3, 4], "controlarPavor": 2}"""
+                .formatted(mesa.fichaId())));
+
+        assertThat(faces(controlado)).containsExactly(8, 6, 4);
+        assertThat(controlado.get("pavorPassos").asInt()).isEqualTo(2);
+        assertThat(controlado.get("total").asInt()).isEqualTo(5);
+        var depois = estado(mesa);
+        assertThat(disponivel(depois, "pd")).isEqualTo(10);
+        assertThat(depois.get("dadoDePavor").asInt()).isEqualTo(8);
+
+        // Valor acima do dado reduzido e mais passos do que cabem até d4 são recusados.
+        assertThat(post(mesa.cliente(), mesa.url() + "/rolagens/tts", """
+                {"fichaId": "%s", "chave": "luta", "valoresDados": [5, 3, 6], "controlarPavor": 2}"""
+                .formatted(mesa.fichaId())).statusCode()).isEqualTo(400);
+        assertThat(post(mesa.cliente(), mesa.url() + "/rolagens/campo", """
+                {"fichaId": "%s", "chave": "luta", "controlarPavor": 3}"""
+                .formatted(mesa.fichaId())).statusCode()).isEqualTo(400);
+        assertThat(disponivel(estado(mesa), "pd")).isEqualTo(10);
+    }
+
+    @Test
+    void abracarOPavorGasta5PdEODadoSoma() throws Exception {
+        var mesa = prepararMesa(6);
+        String corpo = """
+                {"fichaId": "%s", "chave": "luta", "valoresDados": [5, 3, 6], "abracarPavor": true}"""
+                .formatted(mesa.fichaId());
+
+        var abracado = criado(post(mesa.cliente(), mesa.url() + "/rolagens/tts", corpo));
+
+        assertThat(abracado.get("pavorAbracado").asBoolean()).isTrue();
+        assertThat(abracado.get("total").asInt()).isEqualTo(14);
+        assertThat(escolhidos(abracado)).containsExactly(5, 3);
+        assertThat(disponivel(estado(mesa), "pd")).isEqualTo(7);
+        assertThat(estado(mesa).get("dadoDePavor").asInt()).isEqualTo(6);
+
+        criado(post(mesa.cliente(), mesa.url() + "/rolagens/tts", corpo));
+        var semPd = post(mesa.cliente(), mesa.url() + "/rolagens/tts", corpo);
+        assertThat(semPd.statusCode()).isEqualTo(400);
+        assertThat(json.readTree(semPd.body()).get("detail").asString()).contains("5 PD");
+    }
+
+    @Test
+    void semPavorNaoDaParaControlarNemAbracar() throws Exception {
+        var mesa = prepararMesa();
+
+        var resposta = post(mesa.cliente(), mesa.url() + "/rolagens/campo", """
+                {"fichaId": "%s", "chave": "luta", "abracarPavor": true}""".formatted(mesa.fichaId()));
+
+        assertThat(resposta.statusCode()).isEqualTo(400);
+    }
+
+    @Test
+    void criticosContamOsDadosAnuladosPeloPavor() throws Exception {
+        var mesa = prepararMesa(8);
+
+        // 6 e 6 com pavor 7: o pavor anula os dois na soma, mas o par alto ainda é sucesso crítico.
+        var parAlto = registrarTts(mesa, "luta", "[6, 6, 7]");
+        var todosUm = registrarTts(mesa, "luta", "[1, 1, 2]");
+        var anulaTudo = registrarTts(mesa, "luta", "[3, 2, 5]");
+        var normal = registrarTts(mesa, "luta", "[7, 2, 4]");
+        var naoTeste = criado(post(mesa.cliente(), mesa.url() + "/rolagens/tts", """
+                {"fichaId": "%s", "chave": "dano", "valoresDados": [1]}""".formatted(mesa.fichaId())));
+
+        assertThat(parAlto.get("total").asInt()).isZero();
+        assertThat(parAlto.get("critico").asString()).isEqualTo("SUCESSO");
+        assertThat(todosUm.get("critico").asString()).isEqualTo("FALHA");
+        assertThat(anulaTudo.get("critico").asString()).isEqualTo("FALHA");
+        assertThat(normal.get("critico").isNull()).isTrue();
+        assertThat(naoTeste.get("critico").isNull()).isTrue();
     }
 }

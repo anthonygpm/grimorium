@@ -232,13 +232,17 @@ public class LeitorDeDefinicaoTest {
     }
 
     @Test
-    void dadoDePavorPrecisaDeUmCampoDoSistemaETesteSoComRolagem() {
+    void dadoDePavorPrecisaDeFacesERecursoValidosETesteSoComRolagem() {
         var definicao = exemplo();
-        definicao.set("dadoDePavor", json.createObjectNode().put("campo", "pavorr"));
+        definicao.set("dadoDePavor", json.createObjectNode().put("campo", "pavorr").put("inicial", 7)
+                .put("recurso", "sanidadee").put("custoAbracar", -1));
+        definicao.set("critico", json.createObjectNode().put("iguaisMinimo", 0).put("descartarMenorCom", 1));
         item(definicao, "campos", 1).put("teste", true);
 
         assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho)
-                .containsExactlyInAnyOrder("dadoDePavor.campo", "campos[1].teste");
+                .containsExactlyInAnyOrder("dadoDePavor.campo", "dadoDePavor.inicial", "dadoDePavor.recurso",
+                        "dadoDePavor.custoAbracar", "critico.iguaisMinimo", "critico.descartarMenorCom",
+                        "campos[1].teste");
     }
 
     @Test

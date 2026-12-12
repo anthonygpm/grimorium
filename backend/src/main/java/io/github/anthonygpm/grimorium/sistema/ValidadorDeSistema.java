@@ -27,6 +27,7 @@ import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.TipoCampo;
 @Component
 public class ValidadorDeSistema {
 
+
     static final Pattern PADRAO_ID = Pattern.compile("[a-z0-9][a-z0-9-]{1,39}");
     static final Pattern PADRAO_CHAVE = Pattern.compile("[a-z][a-z0-9_]{0,49}");
     static final Pattern PADRAO_VERSAO = Pattern.compile("\\d+\\.\\d+\\.\\d+");
@@ -84,11 +85,32 @@ public class ValidadorDeSistema {
             }
         }
         if (definicao.dadoDePavor() != null) {
-            String campoDoPavor = definicao.dadoDePavor().campo();
-            if (campoDoPavor == null || campoDoPavor.isBlank()) {
-                erros.add("dadoDePavor.campo", "Informe o campo com o número de faces do dado de pavor.");
-            } else if (!chavesDeFormula.contains(campoDoPavor)) {
+            var pavor = definicao.dadoDePavor();
+            String campoDoPavor = pavor.campo();
+            if (campoDoPavor != null && !chavesDeFormula.contains(campoDoPavor)) {
                 erros.add("dadoDePavor.campo", "\"" + campoDoPavor + "\" não é um campo nem um derivado deste sistema.");
+            }
+            if (pavor.inicial() != null && !PassosDeDado.valido(pavor.inicial())) {
+                erros.add("dadoDePavor.inicial", "Use 4, 6, 8, 10 ou 12 (as faces do dado).");
+            }
+            if (pavor.recurso() != null && definicao.recursos().stream()
+                    .noneMatch(r -> r != null && pavor.recurso().equals(r.chave()))) {
+                erros.add("dadoDePavor.recurso", "\"" + pavor.recurso() + "\" não é um recurso deste sistema.");
+            }
+            if (pavor.custoControlar() != null && (pavor.custoControlar() < 0 || pavor.custoControlar() > 100)) {
+                erros.add("dadoDePavor.custoControlar", "Use de 0 a 100.");
+            }
+            if (pavor.custoAbracar() != null && (pavor.custoAbracar() < 0 || pavor.custoAbracar() > 100)) {
+                erros.add("dadoDePavor.custoAbracar", "Use de 0 a 100.");
+            }
+        }
+        if (definicao.critico() != null) {
+            var critico = definicao.critico();
+            if (critico.iguaisMinimo() != null && critico.iguaisMinimo() < 1) {
+                erros.add("critico.iguaisMinimo", "Use 1 ou mais.");
+            }
+            if (critico.descartarMenorCom() != null && critico.descartarMenorCom() < 2) {
+                erros.add("critico.descartarMenorCom", "Use 2 ou mais.");
             }
         }
 

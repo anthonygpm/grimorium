@@ -150,6 +150,20 @@ public class MotorDeRolagem {
                 teste.modificador(), sobrouAlgum ? Math.toIntExact(soma) : 0);
     }
 
+    /** Rola o dado de pavor como dado bônus (Abraçar o Pavor): soma ao teste em vez de anular. */
+    public ResultadoRolagem rolarPavorComoBonus(ResultadoRolagem teste, int ladosDoPavor) {
+        return aplicarPavorComoBonus(teste, ladosDoPavor, gerador.rolarDado(ladosDoPavor));
+    }
+
+    /** Dado de pavor convertido em dado bônus: soma ao total e não anula nada. */
+    public ResultadoRolagem aplicarPavorComoBonus(ResultadoRolagem teste, int ladosDoPavor, int valorDoPavor) {
+        int valor = validarValorDado(valorDoPavor, ladosDoPavor);
+        List<GrupoDadosRolados> grupos = new ArrayList<>(teste.grupos());
+        grupos.add(new GrupoDadosRolados(ladosDoPavor, 1, List.of(valor), List.of(valor), true));
+        return new ResultadoRolagem(teste.expressaoNormalizada(), teste.modo(), List.copyOf(grupos),
+                teste.modificador(), Math.toIntExact((long) teste.total() + valor));
+    }
+
     public ResultadoRolagem rolarD20ComModificador(int modificador, ModoRolagem modoInformado) {
         return rolarExpressao(expressaoD20(modificador), modoInformado);
     }

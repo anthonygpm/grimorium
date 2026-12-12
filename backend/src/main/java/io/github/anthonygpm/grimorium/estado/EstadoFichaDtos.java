@@ -46,6 +46,7 @@ public final class EstadoFichaDtos {
             int pvTemporario,
             List<RecursoEstadoResponse> recursos,
             Instant atualizadoEm,
-            Long fotoVersao) {
+            Long fotoVersao,
+            Integer dadoDePavor) {
     }
 }

@@ -22,13 +22,14 @@ public record DefinicaoSistema(
         List<Derivado> derivados,
         List<Recurso> recursos,
         DadoDePavor dadoDePavor,
-        List<Personagem> personagens) {
+        List<Personagem> personagens,
+        Critico critico) {
 
     public static final int FORMATO_ATUAL = 1;
 
     public DefinicaoSistema(Integer formato, String id, String nome, String versao, String descricao,
                             List<Grupo> grupos, List<Campo> campos, List<Derivado> derivados, List<Recurso> recursos) {
-        this(formato, id, nome, versao, descricao, grupos, campos, derivados, recursos, null, null);
+        this(formato, id, nome, versao, descricao, grupos, campos, derivados, recursos, null, null, null);
     }
 
     public List<Personagem> personagens() {
@@ -56,12 +57,42 @@ public record DefinicaoSistema(
     }
 
     /**
-     * Dado que rola junto nos testes, não soma e anula os dados do teste menores que ele
-     * (ex.: dado de pavor do Ordem Paranormal 2). Opcional.
+     * Dado que rola junto nos testes de quem está com ele, não soma e anula os dados do teste
+     * menores que ele (ex.: dado de pavor do Ordem Paranormal 2). Opcional. Quem tem o dado fica
+     * no estado ao vivo da ficha: aplicar dá o dado inicial, aplicar de novo sobe um passo, e
+     * sair 1 no dado encerra o efeito.
      *
-     * @param campo campo ou derivado com o número de faces do dado; 0 ou 1 = sem dado nesta ficha
+     * @param campo          obsoleto (o dado ficava num campo da ficha); aceito e ignorado
+     * @param inicial        faces do dado ao receber o efeito: 4, 6, 8, 10 ou 12 (padrão 6)
+     * @param recurso        recurso gasto para controlar ou abraçar o pavor (ex.: "pd"); sem ele, nada disso
+     * @param custoControlar quanto do recurso reduz o dado em um passo, só naquele teste (padrão 1)
+     * @param custoAbracar   quanto do recurso converte o dado em dado bônus, só naquele teste (padrão 5)
      */
-    public record DadoDePavor(String campo) {
+    public record DadoDePavor(String campo, Integer inicial, String recurso, Integer custoControlar,
+                              Integer custoAbracar) {
+
+        public int facesIniciais() {
+            return inicial == null ? 6 : inicial;
+        }
+
+        public int custoDeControlar() {
+            return custoControlar == null ? 1 : custoControlar;
+        }
+
+        public int custoDeAbracar() {
+            return custoAbracar == null ? 5 : custoAbracar;
+        }
+    }
+
+    /**
+     * Críticos dos testes (rolagens com {@code teste: true}), contando todos os dados rolados,
+     * inclusive os anulados pelo dado de pavor (ex.: Ordem Paranormal 2). Opcional.
+     *
+     * @param iguaisMinimo      dois ou mais dados iguais com este valor ou mais: sucesso crítico
+     * @param falhaTodosUm      todos os dados em 1: falha crítica
+     * @param descartarMenorCom com esta quantidade de dados ou mais, o menor fica de fora da conta
+     */
+    public record Critico(Integer iguaisMinimo, Boolean falhaTodosUm, Integer descartarMenorCom) {
     }
 
     public List<Grupo> grupos() {

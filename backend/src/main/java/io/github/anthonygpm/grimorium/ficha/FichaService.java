@@ -88,7 +88,7 @@ public class FichaService {
         estados.criarParaFicha(ficha.getId(), mesaId, donoId, ficha.getNome());
         // Ficha a partir de um personagem pronto: nasce com a foto dele.
         if (pedido.personagem() != null) {
-            var pronto = calculadora.definicaoDaMesa(mesaId).personagem(pedido.personagem())
+            var pronto = calculadora.definicaoDoSistemaDaMesa(mesaId).personagem(pedido.personagem())
                     .orElseThrow(() -> new RequisicaoInvalidaException("personagem",
                             "O sistema desta mesa não tem o personagem pronto \"" + pedido.personagem() + "\"."));
             FormatoDeImagem.deDataUrl(pronto.foto()).ifPresent(foto -> salvarFoto(ficha, foto));
@@ -143,7 +143,7 @@ public class FichaService {
     public Map<String, Integer> preVisualizar(UUID mesaId, UUID usuarioId, Map<String, Object> valoresBase) {
         exigirParticipacao(mesaId, usuarioId);
         Map<String, Object> valores = validar(mesaId, valoresBase);
-        return avaliador.avaliar(UUID.randomUUID(), calculadora.definicaoDaMesa(mesaId), valores).todos();
+        return avaliador.avaliar(UUID.randomUUID(), calculadora.definicaoDoSistemaDaMesa(mesaId), valores).todos();
     }
 
     @Transactional(readOnly = true)
@@ -178,7 +178,7 @@ public class FichaService {
      */
     private Map<String, Object> validar(UUID mesaId, Map<String, Object> informados) {
         Map<String, Object> valores = informados == null ? Map.of() : informados;
-        DefinicaoSistema sistema = calculadora.definicaoDaMesa(mesaId);
+        DefinicaoSistema sistema = calculadora.definicaoDoSistemaDaMesa(mesaId);
 
         Set<String> campos = sistema.campos().stream().map(DefinicaoSistema.Campo::chave).collect(Collectors.toSet());
         List<String> desconhecidos = valores.keySet().stream().filter(chave -> !campos.contains(chave)).sorted().toList();
@@ -323,7 +323,7 @@ public class FichaService {
     }
 
     private FichaResponse resposta(Ficha ficha) {
-        String sistema = calculadora.definicaoDaMesa(ficha.getMesaId()).id();
+        String sistema = calculadora.definicaoDoSistemaDaMesa(ficha.getMesaId()).id();
         return new FichaResponse(
                 ficha.getId(),
                 ficha.getMesaId(),
