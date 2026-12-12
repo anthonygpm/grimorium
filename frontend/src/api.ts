@@ -483,6 +483,7 @@ export const api = {
   mesa: (id: string) => requisitar<MesaDetalhe>(`/api/mesas/${id}`),
   criarMesa: (pedido: CriarMesaPedido) =>
     requisitar<MesaDetalhe>('/api/mesas', { method: 'POST', body: JSON.stringify(pedido) }),
+  excluirMesa: (mesaId: string) => requisitar<void>(`/api/mesas/${mesaId}`, { method: 'DELETE' }),
   removerParticipante: (mesaId: string, usuarioId: string) =>
     requisitar<void>(`/api/mesas/${mesaId}/participantes/${usuarioId}`, { method: 'DELETE' }),
   conviteDaMesa: (mesaId: string) => requisitar<ConviteInfo>(`/api/mesas/${mesaId}/convite`),

@@ -77,7 +77,8 @@ button:disabled { cursor: not-allowed; }
 .cabeca > div { display: grid; gap: var(--space-sm); }
 
 .estante { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-lg); }
-.estante > li { max-width: 420px; }
+.estante > li { position: relative; max-width: 420px; }
+.tomo-acoes { position: absolute; top: var(--space-sm); right: var(--space-sm); z-index: 1; }
 .tomo { position: relative; display: flex; flex-direction: column; width: 100%; height: 100%; padding: 0; border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper-2); text-align: left; cursor: pointer; overflow: hidden; transition: transform var(--dur-short) var(--ease-out), border-color var(--dur-micro) var(--ease-out); }
 .tomo .capitular { height: auto; aspect-ratio: 5 / 4; border-radius: 0; border-bottom: 4px double var(--color-ouro); }
 .tomo .capitular text { font-size: 74px; }

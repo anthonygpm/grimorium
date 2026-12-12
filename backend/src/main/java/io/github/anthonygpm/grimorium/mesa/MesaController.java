@@ -21,7 +21,7 @@ import io.github.anthonygpm.grimorium.mesa.MesaDtos.MesaResumoResponse;
 import jakarta.validation.Valid;
 
 /**
- * Criação, listagem e visualização das mesas de RPG do usuário logado.
+ * Criação, listagem, visualização e exclusão das mesas de RPG do usuário logado.
  */
 @RestController
 @RequestMapping("/api/mesas")
@@ -49,6 +49,12 @@ public class MesaController {
     public MesaDetalheResponse ver(@AuthenticationPrincipal UsuarioPrincipal principal,
                                    @PathVariable UUID id) {
         return mesaService.ver(id, principal.getId());
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void excluir(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID id) {
+        mesaService.excluir(id, principal.getId());
     }
 
     @DeleteMapping("/{id}/participantes/{usuarioId}")
