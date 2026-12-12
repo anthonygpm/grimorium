@@ -121,4 +121,20 @@ class AvaliadorDeFichaTest {
 
         assertThat(ficha.valor("mod_forca")).isEqualTo(15);
     }
+
+    @Test
+    void rolagemDeclaradaSaiComOsValoresDaFicha() {
+        var leitor = new LeitorDeDefinicao(JsonMapper.builder().build(), new ValidadorDeSistema());
+        String json = io.github.anthonygpm.grimorium.sistema.LeitorDeDefinicaoTest.exemploMinimo()
+                .replace("\"chave\": \"forca\",", "\"rolagem\": \"1d{forca} + 1d{constituicao}\", \"chave\": \"forca\",")
+                .replace("\"chave\": \"atletismo\",", "\"rolagem\": \"1d20+{atletismo}\", \"chave\": \"atletismo\",");
+        var sistema = leitor.ler(json);
+
+        var calculada = avaliador.avaliar(fichaId, sistema, Map.of("forca", 8, "constituicao", 6, "nivel", 1));
+
+        assertThat(calculada.expressaoDeRolagem("forca")).contains("1d8+1d6");
+        // Força 8 dá modificador -1: o sinal se ajusta ("+-1" vira "-1").
+        assertThat(calculada.expressaoDeRolagem("atletismo")).contains("1d20-1");
+        assertThat(calculada.expressaoDeRolagem("constituicao")).isEmpty();
+    }
 }

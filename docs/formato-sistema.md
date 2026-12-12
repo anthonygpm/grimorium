@@ -44,6 +44,7 @@ Campos e derivados podem citar um grupo em `"grupo"`. O grupo precisa estar decl
 | `tipo` | sim | `inteiro` ou `booleano` |
 | `padrao` | não | Valor inicial; precisa ser do tipo do campo e estar entre `min` e `max` |
 | `min`, `max` | não | Só para `inteiro` |
+| `rolagem` | não | Como a aba "Da ficha" rola o campo (veja [Rolagem](#rolagem)) |
 
 ### `derivados`
 
@@ -52,6 +53,27 @@ Campos e derivados podem citar um grupo em `"grupo"`. O grupo precisa estar decl
 ```
 
 Uma fórmula pode usar qualquer campo ou derivado, inclusive um declarado mais abaixo: o motor calcula na ordem das dependências. Dependências circulares (`a` usa `b`, que usa `a`) são recusadas, com o caminho do ciclo na mensagem.
+
+Derivados também aceitam `rolagem`, como os campos.
+
+### Rolagem
+
+Por padrão, rolar um campo ou derivado na aba **Da ficha** (ou registrá-lo pelo TTS) é `1d20 + valor`, como no D&D. Sistemas que rolam de outro jeito declaram `rolagem`: uma expressão de dados em que `{chave}` vira o valor calculado da ficha.
+
+```json
+{ "chave": "luta", "rotulo": "Luta", "tipo": "inteiro", "padrao": 4, "rolagem": "1d{fisico}+1d{luta}" }
+{ "chave": "dano_espada", "rotulo": "Dano da espada", "formula": "bonus_espada", "rolagem": "1d8+{bonus_espada}" }
+```
+
+Com Físico 8 e Luta 6, rolar "Luta" vira `1d8+1d6`. O bônus extra informado na hora é somado ao fim (`1d8+1d6+2`).
+
+| Regra | Como funciona |
+| --- | --- |
+| Gramática | A mesma das rolagens: dados (`1d6`, `2d10`) e números, ligados por `+` ou `-`, com pelo menos um dado |
+| `{chave}` | Qualquer campo ou derivado do sistema; um valor negativo ajusta o sinal (`1d20+{mod}` com -1 vira `1d20-1`) |
+| Aba "Da ficha" | Se o sistema declara alguma `rolagem`, a aba lista **só** o que tem `rolagem`; se não declara nenhuma, mantém a lista do D&D 5e |
+| Vantagem/desvantagem | Só para rolagens de um único dado; com mais dados, a opção some |
+| Valor que não é dado | Um campo com 0 em `1d{campo}` dá erro na hora de rolar, dizendo como a expressão ficou |
 
 ### `recursos`
 
