@@ -1,20 +1,18 @@
 import {
   Alert,
   Button,
-  Card,
-  Center,
   Divider,
   PasswordInput,
   Stack,
   Tabs,
   Text,
   TextInput,
-  Title,
 } from '@mantine/core'
 import { isEmail, hasLength, useForm } from '@mantine/form'
 import { useEffect, useState } from 'react'
 
 import { api, ErroApi, rotuloSistema, URL_LOGIN_DISCORD, type ConvitePublico, type Usuario } from '../api.ts'
+import { Capitular } from '../componentes/Capitular.tsx'
 
 interface Props {
   aoEntrar: (usuario: Usuario) => void
@@ -58,35 +56,36 @@ export function TelaEntrada({ aoEntrar, conviteToken }: Props) {
   }, [conviteToken])
 
   return (
-    <Center mih="100vh" p="md">
-      <Card withBorder shadow="sm" padding="xl" w={420}>
-        <Stack gap="md">
-          <div>
-            <Title order={1}>Grimorium</Title>
-            <Text c="dimmed">Fichas, vida e rolagens da sua mesa de RPG.</Text>
-          </div>
+    <main className="entrada">
+      <Capitular nome="Grimorium" letra="G" tinta="lapis" ajuste="cobrir" className="entrada-capitular" />
+      <div className="entrada-texto">
+        <h1 className="entrada-nome" aria-label="Grimorium">
+          <span aria-hidden="true">rimorium</span>
+        </h1>
+        <p className="entrada-frase">Fichas, vida e rolagens da sua mesa de RPG.</p>
 
+        <Stack gap="md" className="entrada-acesso">
           {convite && (
-            <Alert color="violet" title={`Convite para a mesa "${convite.mesaNome}"`}>
+            <Alert color="ouro" title={`Convite para a mesa “${convite.mesaNome}”`}>
               Entre ou crie sua conta para participar ({rotuloSistema(convite.sistema)}).
             </Alert>
           )}
 
           {erroConvite && (
-            <Alert color="red" title="Convite indisponível">
+            <Alert color="vermelhao" title="Convite indisponível">
               {erroConvite}
             </Alert>
           )}
 
           {erroDiscord && (
-            <Alert color="red" title="Não foi possível entrar com o Discord">
+            <Alert color="vermelhao" title="Não foi possível entrar com o Discord">
               Tente de novo ou use e-mail e senha.
             </Alert>
           )}
 
           {discordDisponivel && (
             <>
-              <Button component="a" href={URL_LOGIN_DISCORD} color="indigo" fullWidth>
+              <Button component="a" href={URL_LOGIN_DISCORD} color="lapis" fullWidth>
                 Entrar com Discord
               </Button>
               <Divider label="ou com e-mail" labelPosition="center" />
@@ -106,8 +105,8 @@ export function TelaEntrada({ aoEntrar, conviteToken }: Props) {
             </Tabs.Panel>
           </Tabs>
         </Stack>
-      </Card>
-    </Center>
+      </div>
+    </main>
   )
 }
 
@@ -139,7 +138,7 @@ function FormEntrar({ aoEntrar }: Props) {
       <Stack gap="sm">
         <TextInput label="E-mail" autoComplete="email" {...form.getInputProps('email')} />
         <PasswordInput label="Senha" autoComplete="current-password" {...form.getInputProps('senha')} />
-        {erro && <Text c="red" size="sm">{erro}</Text>}
+        {erro && <Text c="vermelhao" size="sm">{erro}</Text>}
         <Button type="submit" loading={enviando}>Entrar</Button>
       </Stack>
     </form>
@@ -181,7 +180,7 @@ function FormCriarConta({ aoEntrar }: Props) {
         <TextInput label="Nome na mesa" placeholder="Como os outros vão te ver" {...form.getInputProps('nomeExibicao')} />
         <TextInput label="E-mail" autoComplete="email" {...form.getInputProps('email')} />
         <PasswordInput label="Senha" autoComplete="new-password" {...form.getInputProps('senha')} />
-        {erro && <Text c="red" size="sm">{erro}</Text>}
+        {erro && <Text c="vermelhao" size="sm">{erro}</Text>}
         <Button type="submit" loading={enviando}>Criar conta</Button>
       </Stack>
     </form>

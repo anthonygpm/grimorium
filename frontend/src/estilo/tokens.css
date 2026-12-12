@@ -1,0 +1,72 @@
+/* Pigmentos de um manuscrito iluminado: nanquim, pergaminho, ouro e quatro tintas.
+ * Toda cor e toda fonte do site sai daqui; tema.ts repassa ao Mantine. */
+:root {
+  color-scheme: dark;
+
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px;
+  --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px;
+
+  --text-xs: 0.8125rem; --text-sm: 0.9375rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem;
+  --text-figura: 1.9rem; --text-secao: 2.1rem; --text-titulo: 2.6rem; --text-total: 5rem;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --z-sticky: 200; --z-toast: 250;
+
+  /* Nanquim: quase sem cor própria, para as tintas e o ouro saltarem */
+  --color-paper: oklch(17.5% 0.009 60);
+  --color-paper-2: oklch(21.5% 0.01 60);
+  --color-paper-3: oklch(28% 0.012 60);
+  --color-fundo: oklch(13.5% 0.008 60);
+  --color-rule: oklch(33% 0.013 60);
+  --color-rule-forte: oklch(55% 0.015 60);
+
+  /* Pergaminho */
+  --color-ink: oklch(94% 0.014 80);
+  --color-ink-2: oklch(85% 0.016 75);
+  --color-muted: oklch(73% 0.018 70);
+
+  --color-apagado: oklch(64% 0.018 70);
+
+  /* Ouro: ação principal, seleção, a vez de alguém */
+  --color-ouro: oklch(84% 0.11 85);
+  --color-ouro-claro: oklch(90% 0.095 88);
+  --color-ouro-tinta: oklch(20% 0.011 60);
+
+  /* Tintas: cheia (fundo) e clara (texto) */
+  --color-vermelhao: oklch(54% 0.185 31);
+  --color-vermelhao-hover: oklch(59% 0.19 32);
+  --color-vermelhao-claro: oklch(79% 0.115 38);
+  --color-verdete: oklch(46% 0.083 172);
+  --color-verdete-hover: oklch(51% 0.09 172);
+  --color-verdete-claro: oklch(83% 0.085 168);
+  --color-vermelhao-malha: oklch(59% 0.17 33);
+  --color-verdete-malha: oklch(52% 0.085 171);
+  --color-lapis-malha: oklch(48% 0.13 263);
+  --color-murice-malha: oklch(49% 0.125 330);
+  --color-carvao-malha: oklch(27% 0.014 60);
+  --color-lapis: oklch(41% 0.135 264);
+  --color-lapis-hover: oklch(47% 0.14 264);
+  --color-lapis-claro: oklch(82% 0.08 258);
+  --color-murice: oklch(42% 0.125 330);
+  --color-murice-hover: oklch(48% 0.13 330);
+  --color-murice-claro: oklch(83% 0.085 328);
+  --color-ambar: oklch(76% 0.14 64);
+  --color-carvao: oklch(11% 0.008 60);
+
+  --color-focus: var(--color-ouro-claro);
+  --color-sombra: oklch(8% 0.006 60);
+  --color-luz: oklch(98% 0.02 85);
+
+  --font-display: "Grenze Gotisch Variable", "Grenze Gotisch", ui-serif, Georgia, serif;
+  --font-body: "Hanken Grotesk Variable", "Hanken Grotesk", ui-sans-serif, sans-serif;
+  --font-codigo: ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --radius-card: 3px;
+  --container: 1440px;
+  --gutter: var(--space-xl);
+}
+@media (max-width: 60rem) { :root { --gutter: var(--space-lg); } }
+@media (max-width: 40rem) {
+  :root { --gutter: var(--space-md); --text-titulo: 2.1rem; --text-secao: 1.95rem; --text-total: 4rem; }
+}

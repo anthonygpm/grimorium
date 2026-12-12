@@ -1,8 +1,9 @@
-import { Alert, Badge, Button, Card, Center, Group, Loader, Modal, Stack, Table, Text, Title } from '@mantine/core'
+import { Alert, Button, Loader, Modal } from '@mantine/core'
 import { useMediaQuery } from '@mantine/hooks'
 import { useCallback, useEffect, useState } from 'react'
 
 import { api, type DefinicaoSistema, type Ficha, type Papel, type Participante } from '../api.ts'
+import { Capitular } from '../componentes/Capitular.tsx'
 import { ModalHistoricoFicha } from '../componentes/ModalHistoricoFicha.tsx'
 import { EditorDeFicha } from './EditorDeFicha.tsx'
 
@@ -61,84 +62,61 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
   const temFichaPropria = fichas.some((f) => f.donoId === usuarioId)
 
   return (
-    <Card withBorder shadow="sm" padding="lg">
-      <Stack gap="sm">
-        <Group justify="space-between">
-          <Title order={4}>Fichas</Title>
-          {definicao && (
-            <Button size="xs" onClick={() => setAberta(null)}>
-              {meuPapel === 'MESTRE' ? 'Nova ficha' : temFichaPropria ? 'Nova ficha' : 'Criar minha ficha'}
-            </Button>
-          )}
-        </Group>
+    <div className="fichas">
+      {carregando && <Loader size="sm" />}
+      {erro && <Alert color="vermelhao">{erro}</Alert>}
 
-        {carregando && (
-          <Center py="md">
-            <Loader size="sm" />
-          </Center>
-        )}
-        {erro && <Alert color="red">{erro}</Alert>}
+      {!carregando && definicao && fichas.length === 0 && <p className="apagado">Nenhuma ficha ainda.</p>}
 
-        {!carregando && definicao && fichas.length === 0 && (
-          <Text c="dimmed" size="sm">
-            Nenhuma ficha ainda.
-          </Text>
-        )}
+      {definicao && fichas.length > 0 && (
+        <ul className="linhas">
+          {fichas.map((ficha) => {
+            const editavel = meuPapel === 'MESTRE' || ficha.donoId === usuarioId
+            return (
+              <li key={ficha.id} className="ficha">
+                <Capitular nome={ficha.nome} tinta={ficha.donoId === null ? 'carvao' : undefined} />
+                <div className="ficha-quem">
+                  <h3>{ficha.nome}</h3>
+                  <span>{nomeDoDono(ficha)}</span>
+                </div>
+                <dl className="ficha-recursos">
+                  {definicao.recursos.map((r) => (
+                    <div key={r.chave}>
+                      <dt>{r.rotulo} (máx.)</dt>
+                      <dd>{ficha.calculados[`recurso_max_${r.chave}`] ?? '?'}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div className="ficha-acoes">
+                  {meuPapel === 'MESTRE' && (
+                    <Button size="xs" variant="subtle" onClick={() => setHistoricoAlvo(ficha)}>
+                      Histórico
+                    </Button>
+                  )}
+                  <Button size="xs" variant="default" onClick={() => setAberta(ficha)}>
+                    {editavel ? 'Editar' : 'Ver'}
+                  </Button>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
 
-        {definicao && fichas.length > 0 && (
-          <Table highlightOnHover verticalSpacing="xs">
-            <Table.Thead>
-              <Table.Tr>
-                <Table.Th>Personagem</Table.Th>
-                <Table.Th>Dono</Table.Th>
-                {definicao.recursos.map((r) => (
-                  <Table.Th key={r.chave} ta="right">
-                    {r.rotulo} (máx.)
-                  </Table.Th>
-                ))}
-                <Table.Th />
-              </Table.Tr>
-            </Table.Thead>
-            <Table.Tbody>
-              {fichas.map((ficha) => {
-                const editavel = meuPapel === 'MESTRE' || ficha.donoId === usuarioId
-                return (
-                  <Table.Tr key={ficha.id}>
-                    <Table.Td fw={500}>{ficha.nome}</Table.Td>
-                    <Table.Td>
-                      {ficha.donoId === null ? <Badge color="gray">NPC</Badge> : nomeDoDono(ficha)}
-                    </Table.Td>
-                    {definicao.recursos.map((r) => (
-                      <Table.Td key={r.chave} ta="right">
-                        {ficha.calculados[`recurso_max_${r.chave}`] ?? '—'}
-                      </Table.Td>
-                    ))}
-                    <Table.Td ta="right">
-                      <Group gap="xs" justify="flex-end" wrap="nowrap">
-                        {meuPapel === 'MESTRE' && (
-                          <Button size="xs" variant="subtle" onClick={() => setHistoricoAlvo(ficha)}>
-                            Histórico
-                          </Button>
-                        )}
-                        <Button size="xs" variant="light" onClick={() => setAberta(ficha)}>
-                          {editavel ? 'Editar' : 'Ver'}
-                        </Button>
-                      </Group>
-                    </Table.Td>
-                  </Table.Tr>
-                )
-              })}
-            </Table.Tbody>
-          </Table>
-        )}
-      </Stack>
+      {definicao && (
+        <div>
+          <Button onClick={() => setAberta(null)}>
+            {meuPapel === 'MESTRE' || temFichaPropria ? 'Nova ficha' : 'Criar minha ficha'}
+          </Button>
+        </div>
+      )}
 
       {definicao && aberta !== undefined && (
         <Modal
           opened
           onClose={() => setAberta(undefined)}
           title={aberta === null ? 'Nova ficha' : aberta.nome}
-          size="xl"
+          size={1080}
           fullScreen={telaPequena}
         >
           <EditorDeFicha
@@ -160,6 +138,6 @@ export function PainelFichas({ mesaId, sistema, usuarioId, meuPapel, participant
         nomePersonagem={historicoAlvo?.nome ?? ''}
         aoFechar={() => setHistoricoAlvo(null)}
       />
-    </Card>
+    </div>
   )
 }

@@ -1,0 +1,30 @@
+/* Os componentes do Mantine com o material da casa. As cores dos botões e selos vêm de tema.ts. */
+.mantine-Modal-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-secao); line-height: 1; }
+.mantine-Modal-header, .mantine-Modal-content { background: var(--color-paper-2); }
+.mantine-Modal-content { border-top: 4px double var(--color-ouro); }
+.mantine-Modal-overlay { background: color-mix(in oklab, var(--color-sombra) 78%, transparent); }
+.mantine-Input-input { background-color: var(--color-fundo); }
+.mantine-Input-input:not([data-error], :disabled) { border-color: var(--color-rule-forte); }
+.mantine-Input-input:focus:not([data-error]) { border-color: var(--color-ouro); }
+.mantine-Modal-header, .mantine-Modal-body { padding-inline: var(--space-lg); }
+.mantine-InputWrapper-label { margin-bottom: var(--space-2xs); font-weight: 600; }
+.mantine-InputWrapper-description { color: var(--color-muted); }
+.mantine-Tabs-tab { min-height: 44px; color: var(--color-muted); font-weight: 600; }
+.mantine-Tabs-tab[data-active] { color: var(--color-ink); }
+.mantine-SegmentedControl-root { background: var(--color-fundo); }
+.mantine-SegmentedControl-indicator { background: var(--color-paper-3); }
+.mantine-Checkbox-input { border-color: var(--color-rule-forte); background: var(--color-fundo); }
+.mantine-Checkbox-input:checked { border-color: var(--color-ouro); background: var(--color-ouro); }
+.mantine-Checkbox-icon { color: var(--color-ouro-tinta); }
+.mantine-Menu-dropdown, .mantine-Select-dropdown { border-color: var(--color-rule-forte); background: var(--color-paper-3); }
+.mantine-Menu-item { min-height: 40px; font-weight: 500; }
+.mantine-Tooltip-tooltip { background: var(--color-ink); color: var(--color-ouro-tinta); font-weight: 600; }
+.mantine-Alert-root { border: 1px solid var(--color-rule); }
+.mantine-Alert-message { color: var(--color-ink); }
+.campo-codigo { font-family: var(--font-codigo); font-size: var(--text-xs); }
+.mantine-Button-root:focus-visible, .mantine-ActionIcon-root:focus-visible, .mantine-Tabs-tab:focus-visible, .mantine-Input-input:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+@media (pointer: coarse) {
+  .mantine-Input-input { min-height: 44px; font-size: var(--text-md); }
+  .mantine-Button-root, .mantine-ActionIcon-root { min-height: 44px; }
+  .mantine-ActionIcon-root { min-width: 44px; }
+}

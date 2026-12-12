@@ -1,18 +1,11 @@
 import {
   Alert,
-  Badge,
   Button,
-  Card,
   Checkbox,
-  Group,
   NumberInput,
   Select,
-  SimpleGrid,
   Stack,
-  Table,
-  Text,
   TextInput,
-  Title,
   Tooltip,
 } from '@mantine/core'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -26,6 +19,7 @@ import {
   type Participante,
   type ValoresBase,
 } from '../api.ts'
+import { Capitular } from '../componentes/Capitular.tsx'
 import { comSinal, montarLayout, valorDoCampo, type Secao } from './layoutDaFicha.ts'
 
 interface Props {
@@ -119,7 +113,8 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
 
   return (
     <Stack gap="md">
-      <Group align="flex-end" grow>
+      <div className="editor-topo">
+        <Capitular nome={nome || 'Ficha'} letra={nome ? undefined : '?'} tinta={nome ? undefined : 'carvao'} />
         <TextInput
           label="Nome do personagem"
           value={nome}
@@ -139,18 +134,18 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
             ]}
           />
         )}
-      </Group>
-
-      {definicao.recursos.length > 0 && (
-        <Group gap="xs">
-          {definicao.recursos.map((recurso) => (
-            <Badge key={recurso.chave} size="lg" variant="light">
-              {recurso.rotulo}: {calculados[`recurso_max_${recurso.chave}`] ?? '—'}
-            </Badge>
-          ))}
-          {!podeEditar && <Badge color="gray">Somente leitura</Badge>}
-        </Group>
-      )}
+        {definicao.recursos.length > 0 && (
+          <dl className="ficha-recursos">
+            {definicao.recursos.map((recurso) => (
+              <div key={recurso.chave}>
+                <dt>{recurso.rotulo}</dt>
+                <dd>{calculados[`recurso_max_${recurso.chave}`] ?? '?'}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </div>
+      {!podeEditar && <p className="apagado">Somente leitura</p>}
 
       {secoes.map((secao) => (
         <SecaoDaFicha
@@ -164,9 +159,9 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
         />
       ))}
 
-      {erro && <Alert color="red">{erro}</Alert>}
+      {erro && <Alert color="vermelhao">{erro}</Alert>}
 
-      <Group justify="flex-end">
+      <div className="editor-rodape">
         <Button variant="default" onClick={aoCancelar}>
           {podeEditar ? 'Cancelar' : 'Fechar'}
         </Button>
@@ -175,7 +170,7 @@ export function EditorDeFicha({ mesaId, usuarioId, meuPapel, participantes, defi
             {ficha === null ? 'Criar ficha' : 'Salvar'}
           </Button>
         )}
-      </Group>
+      </div>
     </Stack>
   )
 }
@@ -191,107 +186,107 @@ interface SecaoProps {
 
 function SecaoDaFicha({ secao, valores, calculados, errosCampo, podeEditar, aoAlterar }: SecaoProps) {
   const inteiros = secao.linhas.filter((l) => l.tipo === 'inteiro')
+  const atributos = inteiros.filter((l) => l.derivadoAoLado !== null)
+  const campos = inteiros.filter((l) => l.derivadoAoLado === null)
   const marcados = secao.linhas.filter((l) => l.tipo === 'marcado')
   const booleanos = secao.linhas.filter((l) => l.tipo === 'booleano')
   const soValores = secao.linhas.filter((l) => l.tipo === 'valor')
 
   return (
-    <Card withBorder padding="md">
-      <Stack gap="sm">
-        <Title order={5}>{secao.rotulo}</Title>
+    <section className="secao-ficha">
+      <h3>{secao.rotulo}</h3>
 
-        {inteiros.length > 0 && (
-          <SimpleGrid cols={{ base: 2, sm: 3 }}>
-            {inteiros.map((linha) => {
-              const { campo, derivadoAoLado } = linha
-              const intervalo = campo.min !== null && campo.max !== null ? `${campo.min} a ${campo.max}` : undefined
-              return (
-                <NumberInput
-                  key={campo.chave}
-                  label={campo.rotulo}
-                  description={intervalo}
-                  value={valorDoCampo(campo, valores) as number}
-                  onChange={(v) => aoAlterar(campo.chave, typeof v === 'number' ? v : 0)}
-                  allowDecimal={false}
-                  // Fora do intervalo é permitido: o sistema só avisa (#13), nunca bloqueia.
-                  clampBehavior="none"
-                  disabled={!podeEditar}
-                  error={errosCampo[campo.chave]}
-                  rightSectionWidth={derivadoAoLado ? 56 : undefined}
-                  rightSection={
-                    derivadoAoLado && (
-                      <Tooltip label={derivadoAoLado.rotulo}>
-                        <Badge variant="light">{comSinal(calculados[derivadoAoLado.chave])}</Badge>
-                      </Tooltip>
-                    )
-                  }
-                />
-              )
-            })}
-          </SimpleGrid>
-        )}
+      {atributos.length > 0 && (
+        <div className="atributos">
+          {atributos.map(({ campo, derivadoAoLado }) => (
+            <div key={campo.chave} className="atributo">
+              <label htmlFor={`campo-${campo.chave}`}>{campo.rotulo}</label>
+              <output title={derivadoAoLado?.rotulo}>
+                {derivadoAoLado && comSinal(calculados[derivadoAoLado.chave])}
+              </output>
+              {derivadoAoLado && !derivadoAoLado.rotulo.includes(campo.rotulo) && <span>{derivadoAoLado.rotulo}</span>}
+              <NumberInput
+                id={`campo-${campo.chave}`}
+                value={valorDoCampo(campo, valores) as number}
+                onChange={(v) => aoAlterar(campo.chave, typeof v === 'number' ? v : 0)}
+                allowDecimal={false}
+                // Fora do intervalo é permitido: o sistema só avisa (#13), nunca bloqueia.
+                clampBehavior="none"
+                disabled={!podeEditar}
+                error={errosCampo[campo.chave]}
+              />
+            </div>
+          ))}
+        </div>
+      )}
 
-        {marcados.length > 0 && (
-          <Text size="xs" c="dimmed">
-            Passe o mouse nas caixas para ver o que cada uma marca (ex.: proficiente, especialista).
-          </Text>
-        )}
+      {soValores.length > 0 && (
+        <dl className="valores">
+          {soValores.map((linha) => (
+            <div key={linha.derivado.chave}>
+              <dt>{linha.derivado.rotulo}</dt>
+              <dd>{calculados[linha.derivado.chave] ?? '?'}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
-        {marcados.length > 0 && (
-          <Table verticalSpacing={4} highlightOnHover>
-            <Table.Tbody>
-              {marcados.map((linha) => (
-                <Table.Tr key={linha.derivado.chave}>
-                  <Table.Td w={1}>
-                    <Group gap={6} wrap="nowrap">
-                      {linha.marcadores.map((marcador) => (
-                        <Tooltip key={marcador.chave} label={marcador.rotulo}>
-                          <Checkbox
-                            size="xs"
-                            aria-label={marcador.rotulo}
-                            checked={valorDoCampo(marcador, valores) as boolean}
-                            onChange={(e) => aoAlterar(marcador.chave, e.currentTarget.checked)}
-                            disabled={!podeEditar}
-                          />
-                        </Tooltip>
-                      ))}
-                    </Group>
-                  </Table.Td>
-                  <Table.Td>{linha.derivado.rotulo}</Table.Td>
-                  <Table.Td ta="right" fw={600}>
-                    {comSinal(calculados[linha.derivado.chave])}
-                  </Table.Td>
-                </Table.Tr>
-              ))}
-            </Table.Tbody>
-          </Table>
-        )}
+      {campos.length > 0 && (
+        <div className="campos">
+          {campos.map(({ campo }) => (
+            <NumberInput
+              key={campo.chave}
+              label={campo.rotulo}
+              description={campo.min !== null && campo.max !== null ? `${campo.min} a ${campo.max}` : undefined}
+              value={valorDoCampo(campo, valores) as number}
+              onChange={(v) => aoAlterar(campo.chave, typeof v === 'number' ? v : 0)}
+              allowDecimal={false}
+              clampBehavior="none"
+              disabled={!podeEditar}
+              error={errosCampo[campo.chave]}
+            />
+          ))}
+        </div>
+      )}
 
-        {booleanos.map((linha) => (
-          <Checkbox
-            key={linha.campo.chave}
-            label={linha.campo.rotulo}
-            checked={valorDoCampo(linha.campo, valores) as boolean}
-            onChange={(e) => aoAlterar(linha.campo.chave, e.currentTarget.checked)}
-            disabled={!podeEditar}
-          />
-        ))}
-
-        {soValores.length > 0 && (
-          <SimpleGrid cols={{ base: 2, sm: 4 }}>
-            {soValores.map((linha) => (
-              <Card key={linha.derivado.chave} withBorder padding="xs">
-                <Text size="xs" c="dimmed">
-                  {linha.derivado.rotulo}
-                </Text>
-                <Text fw={700} size="lg">
-                  {calculados[linha.derivado.chave] ?? '—'}
-                </Text>
-              </Card>
+      {marcados.length > 0 && (
+        <>
+          <p className="apagado">
+            Passe o mouse ou toque nas caixas para ver o que cada uma marca (ex.: proficiente, especialista).
+          </p>
+          <ul className="pericias">
+            {marcados.map((linha) => (
+              <li key={linha.derivado.chave}>
+                <span className="pericia-marcas">
+                  {linha.marcadores.map((marcador) => (
+                    <Tooltip key={marcador.chave} label={marcador.rotulo}>
+                      <Checkbox
+                        size="xs"
+                        aria-label={marcador.rotulo}
+                        checked={valorDoCampo(marcador, valores) as boolean}
+                        onChange={(e) => aoAlterar(marcador.chave, e.currentTarget.checked)}
+                        disabled={!podeEditar}
+                      />
+                    </Tooltip>
+                  ))}
+                </span>
+                <span>{linha.derivado.rotulo}</span>
+                <strong>{comSinal(calculados[linha.derivado.chave])}</strong>
+              </li>
             ))}
-          </SimpleGrid>
-        )}
-      </Stack>
-    </Card>
+          </ul>
+        </>
+      )}
+
+      {booleanos.map((linha) => (
+        <Checkbox
+          key={linha.campo.chave}
+          label={linha.campo.rotulo}
+          checked={valorDoCampo(linha.campo, valores) as boolean}
+          onChange={(e) => aoAlterar(linha.campo.chave, e.currentTarget.checked)}
+          disabled={!podeEditar}
+        />
+      ))}
+    </section>
   )
 }

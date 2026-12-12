@@ -1,18 +1,12 @@
 import {
   Alert,
-  Badge,
   Button,
-  Card,
   Center,
-  Container,
   Group,
   Loader,
   Modal,
-  Paper,
   Select,
-  SimpleGrid,
   Stack,
-  Tabs,
   Text,
   TextInput,
   Title,
@@ -22,6 +16,8 @@ import { useDisclosure } from '@mantine/hooks'
 import { useEffect, useState } from 'react'
 
 import { api, ErroApi, rotuloSistema, type MesaResumo, type SistemaResumo, type Usuario } from '../api.ts'
+import { Capitular } from '../componentes/Capitular.tsx'
+import { tintaNaFila } from '../componentes/pigmentos.ts'
 import { TelaMesa } from './TelaMesa.tsx'
 import { TelaSistemas } from './TelaSistemas.tsx'
 
@@ -41,7 +37,7 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
   const [avisoMesa, setAvisoMesa] = useState<string | null>(null)
   const [saindo, setSaindo] = useState(false)
   const [modalAberta, { open: abrirModal, close: fecharModal }] = useDisclosure(false)
-  const [aba, setAba] = useState<string | null>('mesas')
+  const [aba, setAba] = useState<'mesas' | 'sistemas'>('mesas')
   const [sistemas, setSistemas] = useState<SistemaResumo[]>([])
 
   // Nomes dos sistemas para os cartões das mesas e a lista ao criar mesa.
@@ -122,39 +118,40 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
   }
 
   return (
-    <Container size="md" py="xl">
-      <Stack gap="xl">
-        <Group justify="space-between" align="center">
-          <div>
-            <Title order={1}>Grimorium</Title>
-            <Text c="dimmed" size="sm">
-              Olá, {usuario.nomeExibicao}
-            </Text>
-          </div>
-          <Button variant="default" onClick={sair} loading={saindo}>
+    <div className="pagina">
+      <header className="topo">
+        <h1 className="marca">Grimorium</h1>
+        <nav className="topo-nav" aria-label="Principal">
+          <button type="button" aria-current={aba === 'mesas' ? 'page' : undefined} onClick={() => setAba('mesas')}>
+            Minhas mesas
+          </button>
+          <button type="button" aria-current={aba === 'sistemas' ? 'page' : undefined} onClick={() => setAba('sistemas')}>
+            Sistemas
+          </button>
+        </nav>
+        <div className="topo-conta">
+          <span>Olá, {usuario.nomeExibicao}</span>
+          <Button variant="default" size="xs" onClick={sair} loading={saindo}>
             Sair
           </Button>
-        </Group>
+        </div>
+      </header>
 
-        <Tabs value={aba} onChange={setAba}>
-          <Tabs.List>
-            <Tabs.Tab value="mesas">Minhas mesas</Tabs.Tab>
-            <Tabs.Tab value="sistemas">Sistemas</Tabs.Tab>
-          </Tabs.List>
-        </Tabs>
-
+      <main className="pagina-corpo">
         {aba === 'sistemas' && <TelaSistemas />}
 
         {aba === 'mesas' && (
           <>
-            <Group justify="space-between" align="center">
-              <Title order={2}>Minhas mesas</Title>
+            <div className="cabeca">
+              <Title order={2} className="titulo">
+                Minhas mesas
+              </Title>
               <Button onClick={abrirModal}>Nova mesa</Button>
-            </Group>
+            </div>
 
             {avisoMesa && (
               <Alert
-                color="yellow"
+                color="ambar"
                 title="Você saiu da mesa"
                 withCloseButton
                 onClose={() => setAvisoMesa(null)}
@@ -165,7 +162,7 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
 
             {erroConvite && (
               <Alert
-                color="red"
+                color="vermelhao"
                 title="Não foi possível entrar pelo convite"
                 withCloseButton
                 onClose={aoLimparErroConvite}
@@ -181,50 +178,48 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
             )}
 
             {erroLista && (
-              <Alert color="red" title="Erro ao carregar mesas">
+              <Alert color="vermelhao" title="Erro ao carregar mesas">
                 {erroLista}
               </Alert>
             )}
 
             {!carregando && !erroLista && mesas.length === 0 && (
-              <Paper withBorder p="xl" ta="center">
-                <Stack gap="sm" align="center">
-                  <Text fw={500}>Você ainda não participa de nenhuma mesa.</Text>
-                  <Text c="dimmed" size="sm">
-                    Crie uma mesa para mestrar ou aguarde um link de convite.
-                  </Text>
+              <div className="vazio">
+                <Capitular nome="Mesa" letra="?" tinta="carvao" />
+                <div>
+                  <p className="vazio-titulo">Você ainda não participa de nenhuma mesa.</p>
+                  <p>Crie uma mesa para mestrar ou aguarde um link de convite.</p>
                   <Button onClick={abrirModal}>Criar primeira mesa</Button>
-                </Stack>
-              </Paper>
+                </div>
+              </div>
             )}
 
             {!carregando && !erroLista && mesas.length > 0 && (
-              <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
-                {mesas.map((mesa) => (
-                  <Card key={mesa.id} withBorder shadow="sm" padding="lg">
-                    <Stack gap="sm" justify="space-between" h="100%">
-                      <div>
-                        <Group justify="space-between" align="flex-start" wrap="nowrap">
-                          <Title order={4}>{mesa.nome}</Title>
-                          <Badge color={mesa.papel === 'MESTRE' ? 'violet' : 'blue'} variant="light">
-                            {mesa.papel === 'MESTRE' ? 'Mestre' : 'Jogador'}
-                          </Badge>
-                        </Group>
-                        <Text c="dimmed" size="sm" mt={4}>
-                          {nomeDoSistema(mesa.sistema)}
-                        </Text>
-                      </div>
-                      <Button variant="light" fullWidth onClick={() => setMesaSelecionadaId(mesa.id)}>
-                        Abrir mesa
-                      </Button>
-                    </Stack>
-                  </Card>
+              <ul className="estante">
+                {mesas.map((mesa, indice) => (
+                  <li key={mesa.id}>
+                    <button
+                      type="button"
+                      className="tomo"
+                      aria-label={`Abrir mesa ${mesa.nome}`}
+                      onClick={() => setMesaSelecionadaId(mesa.id)}
+                    >
+                      <Capitular nome={mesa.nome} tinta={tintaNaFila(indice, mesas.length)} ajuste="cobrir" />
+                      <span className="tomo-texto">
+                        <span className="tomo-nome">{mesa.nome}</span>
+                        <span className="tomo-sistema">{nomeDoSistema(mesa.sistema)}</span>
+                        <span className="tomo-papel">
+                          {mesa.papel === 'MESTRE' ? 'Você é o mestre' : 'Você é jogador'}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
                 ))}
-              </SimpleGrid>
+              </ul>
             )}
           </>
         )}
-      </Stack>
+      </main>
 
       <ModalCriarMesa
         sistemas={sistemas}
@@ -245,7 +240,7 @@ export function TelaInicial({ usuario, mesaInicialId, erroConvite, aoLimparErroC
           setMesaSelecionadaId(nova.id)
         }}
       />
-    </Container>
+    </div>
   )
 }
 
@@ -312,7 +307,7 @@ function ModalCriarMesa({ sistemas, aberta, aoFechar, aoCriar }: ModalProps) {
             {...form.getInputProps('sistema')}
           />
           {erro && (
-            <Text c="red" size="sm">
+            <Text c="vermelhao" size="sm">
               {erro}
             </Text>
           )}
