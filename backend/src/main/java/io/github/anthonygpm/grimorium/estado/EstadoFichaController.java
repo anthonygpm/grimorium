@@ -52,7 +52,7 @@ public class EstadoFichaController {
                                      @Valid @RequestBody CriarEstadoFichaRequest pedido) {
         // Cria uma ficha de verdade (com valores padrão); o estado nasce junto com ela.
         var ficha = fichas.criar(mesaId, principal.getId(),
-                new CriarFichaRequest(pedido.nomePersonagem(), pedido.donoId(), null));
+                new CriarFichaRequest(pedido.nomePersonagem(), pedido.donoId(), null, null));
         return servico.buscar(mesaId, ficha.id(), principal.getId());
     }
 

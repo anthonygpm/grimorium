@@ -1,13 +1,16 @@
 package io.github.anthonygpm.grimorium.sistema;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springframework.stereotype.Component;
 
+import io.github.anthonygpm.grimorium.imagem.FormatoDeImagem;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Campo;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Derivado;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Grupo;
@@ -88,6 +91,8 @@ public class ValidadorDeSistema {
                 erros.add("dadoDePavor.campo", "\"" + campoDoPavor + "\" não é um campo nem um derivado deste sistema.");
             }
         }
+
+        validarPersonagens(definicao, erros);
 
         return erros.lista;
     }
@@ -248,6 +253,49 @@ public class ValidadorDeSistema {
         d.campos().stream().filter(c -> c != null && c.chave() != null).forEach(c -> chaves.add(c.chave()));
         d.derivados().stream().filter(c -> c != null && c.chave() != null).forEach(c -> chaves.add(c.chave()));
         return chaves;
+    }
+
+    /** Personagens prontos: chave única, nome, valores que existem no sistema com o tipo certo e foto válida. */
+    private void validarPersonagens(DefinicaoSistema definicao, Erros erros) {
+        Map<String, Campo> campos = new HashMap<>();
+        for (Campo campo : definicao.campos()) {
+            if (campo != null && campo.chave() != null) {
+                campos.put(campo.chave(), campo);
+            }
+        }
+        Set<String> chaves = new HashSet<>();
+        for (int i = 0; i < definicao.personagens().size(); i++) {
+            var personagem = definicao.personagens().get(i);
+            String caminho = "personagens[" + i + "]";
+            if (personagem == null) {
+                erros.add(caminho, "Personagem vazio.");
+                continue;
+            }
+            if (personagem.chave() == null || !PADRAO_CHAVE.matcher(personagem.chave()).matches()) {
+                erros.add(caminho + ".chave", "Use letras minúsculas, números e _, começando por letra.");
+            } else if (!chaves.add(personagem.chave())) {
+                erros.add(caminho + ".chave", "Chave repetida: \"" + personagem.chave() + "\".");
+            }
+            if (personagem.nome() == null || personagem.nome().isBlank() || personagem.nome().length() > 80) {
+                erros.add(caminho + ".nome", "Informe um nome de até 80 caracteres.");
+            }
+            if (personagem.descricao() != null && personagem.descricao().length() > 300) {
+                erros.add(caminho + ".descricao", "Use no máximo 300 caracteres.");
+            }
+            personagem.valoresBase().forEach((chave, valor) -> {
+                Campo campo = campos.get(chave);
+                if (campo == null) {
+                    erros.add(caminho + ".valoresBase." + chave, "\"" + chave + "\" não é um campo deste sistema.");
+                } else if (campo.tipo() == TipoCampo.BOOLEANO ? !(valor instanceof Boolean) : !(valor instanceof Integer)) {
+                    erros.add(caminho + ".valoresBase." + chave, campo.tipo() == TipoCampo.BOOLEANO
+                            ? "Use true ou false." : "Use um número inteiro.");
+                }
+            });
+            if (personagem.foto() != null && FormatoDeImagem.deDataUrl(personagem.foto()).isEmpty()) {
+                erros.add(caminho + ".foto",
+                        "Use uma data URL de imagem PNG, JPEG ou WebP (data:image/...;base64,...) de até 512 KB.");
+            }
+        }
     }
 
     private void validarRolagem(String modelo, String caminho, Set<String> chavesDaFicha, Erros erros) {

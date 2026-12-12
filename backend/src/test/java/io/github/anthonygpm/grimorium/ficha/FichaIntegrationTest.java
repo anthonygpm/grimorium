@@ -252,4 +252,75 @@ class FichaIntegrationTest {
         assertThat(dnd.get("campos").get(0).get("chave").asString()).isEqualTo("nivel");
         assertThat(enviar(jogador, "GET", "/api/sistemas/nao-existe", null).statusCode()).isEqualTo(404);
     }
+
+    /** Um PNG de 1x1 de verdade. */
+    private static final byte[] PNG = java.util.Base64.getDecoder().decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==");
+
+    private HttpResponse<String> enviarImagem(Sessao sessao, String caminho, String tipo, byte[] imagem) throws Exception {
+        var pedido = HttpRequest.newBuilder(uri(caminho)).header("Content-Type", tipo)
+                .PUT(HttpRequest.BodyPublishers.ofByteArray(imagem)).build();
+        return sessao.cliente().send(pedido, HttpResponse.BodyHandlers.ofString());
+    }
+
+    @Test
+    void donoTrocaEARemoveAFotoEOEstadoAcompanha() throws Exception {
+        var mestre = entrar("Mestre");
+        var jogador = entrar("Jogador");
+        var outro = entrar("Outro");
+        UUID mesaId = criarMesa(mestre);
+        adicionarJogador(mesaId, jogador);
+        adicionarJogador(mesaId, outro);
+        String fichaId = corpo(criarFicha(jogador, mesaId,
+                "{\"nome\": \"Thordin\", \"valoresBase\": " + GUERREIRO + "}")).get("id").asString();
+        String foto = "/api/mesas/" + mesaId + "/fichas/" + fichaId + "/foto";
+
+        assertThat(enviarImagem(outro, foto, "image/png", PNG).statusCode()).isEqualTo(403);
+        assertThat(enviarImagem(jogador, foto, "image/png", "nao sou imagem".getBytes()).statusCode()).isEqualTo(400);
+
+        var enviada = enviarImagem(jogador, foto, "image/png", PNG);
+
+        assertThat(enviada.statusCode()).isEqualTo(200);
+        long versao = corpo(enviada).get("fotoVersao").asLong();
+        assertThat(versao).isPositive();
+        var baixada = outro.cliente().send(HttpRequest.newBuilder(uri(foto + "?v=" + versao)).GET().build(),
+                HttpResponse.BodyHandlers.ofByteArray());
+        assertThat(baixada.statusCode()).isEqualTo(200);
+        assertThat(baixada.headers().firstValue("Content-Type")).hasValue("image/png");
+        assertThat(baixada.body()).isEqualTo(PNG);
+        assertThat(corpo(enviar(mestre, "GET", "/api/mesas/" + mesaId + "/estados", null)).get(0)
+                .get("fotoVersao").asLong()).isEqualTo(versao);
+
+        var removida = enviar(mestre, "DELETE", foto, null);
+        assertThat(removida.statusCode()).isEqualTo(200);
+        assertThat(corpo(removida).get("fotoVersao").isNull()).isTrue();
+        assertThat(enviar(jogador, "GET", foto, null).statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void fichaCriadaDePersonagemProntoNasceComAFoto() throws Exception {
+        var mestre = entrar("Mestre");
+        String sistema = "prontos-" + UUID.randomUUID().toString().substring(0, 8);
+        String definicao = """
+                {"formato": 1, "id": "%s", "nome": "Com prontos", "versao": "1.0.0",
+                 "campos": [{"chave": "forca", "rotulo": "Força", "tipo": "inteiro", "padrao": 10}],
+                 "recursos": [{"chave": "pv", "rotulo": "PV", "maximo": "10"}],
+                 "personagens": [{"chave": "rhiona", "nome": "Rhiona", "valoresBase": {"forca": 16},
+                                  "foto": "data:image/png;base64,%s"}]}"""
+                .formatted(sistema, java.util.Base64.getEncoder().encodeToString(PNG));
+        assertThat(enviar(mestre, "POST", "/api/sistemas", definicao).statusCode()).isEqualTo(201);
+        var mesa = enviar(mestre, "POST", "/api/mesas", "{\"nome\": \"Mesa\", \"sistema\": \"" + sistema + "\"}");
+        UUID mesaId = UUID.fromString(corpo(mesa).get("id").asString());
+
+        var criada = criarFicha(mestre, mesaId,
+                "{\"nome\": \"Rhiona\", \"valoresBase\": {\"forca\": 16}, \"personagem\": \"rhiona\"}");
+        var semPronto = criarFicha(mestre, mesaId,
+                "{\"nome\": \"X\", \"valoresBase\": {}, \"personagem\": \"nao_existe\"}");
+
+        assertThat(criada.statusCode()).isEqualTo(201);
+        assertThat(corpo(criada).get("fotoVersao").isNull()).isFalse();
+        assertThat(semPronto.statusCode()).isEqualTo(400);
+        assertThat(corpo(enviar(mestre, "GET", "/api/sistemas/" + sistema, null)).get("personagens").get(0)
+                .get("nome").asString()).isEqualTo("Rhiona");
+    }
 }

@@ -37,6 +37,10 @@ public class Ficha {
     @Column(name = "criado_em", nullable = false)
     private Instant criadoEm;
 
+    /** Milissegundos da última troca de foto; nulo = sem foto (mostra as letras). */
+    @Column(name = "foto_versao")
+    private Long fotoVersao;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -58,6 +62,14 @@ public class Ficha {
         this.nome = nome;
         this.valoresBase = valoresBaseJson;
         this.atualizadoEm = Instant.now();
+    }
+
+    public void definirFotoVersao(Long fotoVersao) {
+        this.fotoVersao = fotoVersao;
+    }
+
+    public Long getFotoVersao() {
+        return fotoVersao;
     }
 
     public boolean ehNpc() {

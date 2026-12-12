@@ -41,6 +41,10 @@ public class EstadoFicha {
     @Column(name = "recursos_gastos", nullable = false, columnDefinition = "jsonb")
     private String recursosGastos;
 
+    /** Milissegundos da última troca de foto; nulo = sem foto (mostra as letras). */
+    @Column(name = "foto_versao")
+    private Long fotoVersao;
+
     @Column(name = "atualizado_em", nullable = false)
     private Instant atualizadoEm;
 
@@ -57,6 +61,14 @@ public class EstadoFicha {
         this.pvTemporario = 0;
         this.recursosGastos = "{}";
         this.atualizadoEm = Instant.now();
+    }
+
+    public void definirFotoVersao(Long fotoVersao) {
+        this.fotoVersao = fotoVersao;
+    }
+
+    public Long getFotoVersao() {
+        return fotoVersao;
     }
 
     public void renomear(String nomePersonagem) {
