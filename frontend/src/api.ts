@@ -98,6 +98,7 @@ export interface EstadoFicha {
   pvTemporario: number
   recursos: RecursoEstado[]
   atualizadoEm: string
+  fotoVersao?: number | null
 }
 
 export interface CriarEstadoFichaPedido {
@@ -252,6 +253,15 @@ export interface RecursoSistema {
 }
 
 /** Definição de um sistema de RPG (docs/formato-sistema.md). */
+export interface PersonagemPronto {
+  chave: string
+  nome: string
+  descricao?: string | null
+  valoresBase: ValoresBase
+  /** Data URL da foto. */
+  foto?: string | null
+}
+
 export interface DefinicaoSistema {
   formato: number
   id: string
@@ -264,6 +274,8 @@ export interface DefinicaoSistema {
   recursos: RecursoSistema[]
   /** Campo com as faces do dado de pavor (ex.: Ordem Paranormal 2). */
   dadoDePavor?: { campo: string } | null
+  /** Personagens prontos (ex.: fichas prontas da aventura). */
+  personagens?: PersonagemPronto[] | null
 }
 
 export type ValoresBase = Record<string, number | boolean>
@@ -277,12 +289,16 @@ export interface Ficha {
   valoresBase: ValoresBase
   calculados: Record<string, number>
   atualizadoEm: string
+  /** Versão da foto (nula = sem foto, mostra as letras). */
+  fotoVersao?: number | null
 }
 
 export interface SalvarFichaPedido {
   nome: string
   donoId?: string | null
   valoresBase: ValoresBase
+  /** Chave de um personagem pronto: a ficha nasce com a foto dele (só ao criar). */
+  personagem?: string | null
 }
 
 export type TipoAlteracaoFicha = 'PV' | 'PV_TEMPORARIO' | 'RECURSO' | 'VALOR_BASE' | 'FICHA'
@@ -420,6 +436,20 @@ export const api = {
     requisitar<RegistroAlteracaoFicha[]>(`/api/mesas/${mesaId}/fichas/${fichaId}/historico?limite=${limite}`),
   criarFicha: (mesaId: string, pedido: SalvarFichaPedido) =>
     requisitar<Ficha>(`/api/mesas/${mesaId}/fichas`, { method: 'POST', body: JSON.stringify(pedido) }),
+  definirFotoFicha: async (mesaId: string, fichaId: string, imagem: Blob) => {
+    const resposta = await fetch(`/api/mesas/${mesaId}/fichas/${fichaId}/foto`, {
+      method: 'PUT',
+      headers: { 'Content-Type': imagem.type },
+      body: imagem,
+    })
+    if (!resposta.ok) {
+      const corpo = await resposta.json().catch(() => ({}))
+      throw new ErroApi(resposta.status, corpo.detail ?? `Erro ${resposta.status}`)
+    }
+    return (await resposta.json()) as Ficha
+  },
+  removerFotoFicha: (mesaId: string, fichaId: string) =>
+    requisitar<Ficha>(`/api/mesas/${mesaId}/fichas/${fichaId}/foto`, { method: 'DELETE' }),
   atualizarFicha: (mesaId: string, fichaId: string, pedido: SalvarFichaPedido) =>
     requisitar<Ficha>(`/api/mesas/${mesaId}/fichas/${fichaId}`, {
       method: 'PUT',
@@ -554,3 +584,8 @@ export const api = {
 
 /** Endereço que inicia o login com Discord (redireciona para o Discord). */
 export const URL_LOGIN_DISCORD = '/oauth2/authorization/discord'
+
+/** URL da foto de uma ficha; muda a cada troca, então o navegador pode guardar a imagem. */
+export function urlDaFoto(mesaId: string, fichaId: string, fotoVersao?: number | null): string | null {
+  return fotoVersao ? `/api/mesas/${mesaId}/fichas/${fichaId}/foto?v=${fotoVersao}` : null
+}

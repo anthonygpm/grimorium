@@ -2,7 +2,7 @@ import { ActionIcon, Badge, Button, Checkbox, Loader, NumberInput, Text, TextInp
 import { IconMinus, IconPlus } from '@tabler/icons-react'
 import { useState, type FormEvent } from 'react'
 
-import { api, ErroApi, type EstadoFicha, type Papel, type Participante } from '../api.ts'
+import { api, ErroApi, type EstadoFicha, type Papel, type Participante, urlDaFoto } from '../api.ts'
 import { Capitular } from './Capitular.tsx'
 import { ModalHistoricoFicha } from './ModalHistoricoFicha.tsx'
 
@@ -188,7 +188,11 @@ function CartaoEstadoFicha({
   return (
     <li className="personagem" data-saude={saudeDe(estado.pvAtual, estado.pvMaximo)}>
       <div className="personagem-topo">
-        <Capitular nome={estado.nomePersonagem} tinta={estado.donoId === null ? 'carvao' : undefined} />
+        <Capitular
+          nome={estado.nomePersonagem}
+          tinta={estado.donoId === null ? 'carvao' : undefined}
+          foto={urlDaFoto(estado.mesaId, estado.fichaId, estado.fotoVersao)}
+        />
         <div className="personagem-quem">
           <h3>{estado.nomePersonagem}</h3>
           <span>{nomeDono}</span>

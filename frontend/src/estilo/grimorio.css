@@ -38,6 +38,7 @@ button:disabled { cursor: not-allowed; }
 [data-tinta="carvao"] { --pigmento: var(--color-carvao); --malha: var(--color-carvao-malha); }
 .capitular { display: block; width: 100%; height: 100%; aspect-ratio: 1; border-radius: var(--radius-card); background: var(--pigmento); overflow: hidden; }
 .capitular-fundo { fill: var(--pigmento); }
+.capitular-foto { object-fit: cover; background: var(--color-paper-3); box-shadow: inset 0 0 0 1px var(--color-rule); }
 .capitular pattern path { fill: none; stroke: var(--malha); stroke-width: 0.6; }
 .capitular pattern .cheio { fill: var(--color-ouro); stroke: none; }
 .capitular text { font-family: var(--font-display); font-weight: 700; font-size: 84px; fill: var(--color-ouro-claro); stroke: var(--pigmento); stroke-width: 7px; stroke-linejoin: round; paint-order: stroke; }

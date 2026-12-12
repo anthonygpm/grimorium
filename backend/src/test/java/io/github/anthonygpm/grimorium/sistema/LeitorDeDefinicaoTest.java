@@ -240,4 +240,18 @@ public class LeitorDeDefinicaoTest {
         assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho)
                 .containsExactlyInAnyOrder("dadoDePavor.campo", "campos[1].teste");
     }
+
+    @Test
+    void personagemProntoComCampoInexistenteTipoErradoOuFotoInvalidaERecusado() {
+        var definicao = exemplo();
+        var personagens = definicao.putArray("personagens");
+        var valores = json.createObjectNode().put("forca", "dezesseis").put("sorte", 3);
+        personagens.addObject().put("chave", "rhiona").put("nome", "Rhiona").put("foto", "http://exemplo.com/a.png")
+                .set("valoresBase", valores);
+        personagens.addObject().put("chave", "rhiona").put("nome", "");
+
+        assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho).containsExactlyInAnyOrder(
+                "personagens[0].valoresBase.forca", "personagens[0].valoresBase.sorte", "personagens[0].foto",
+                "personagens[1].chave", "personagens[1].nome");
+    }
 }

@@ -1,10 +1,14 @@
 package io.github.anthonygpm.grimorium.ficha;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -62,6 +66,31 @@ public class FichaController {
     public FichaResponse atualizar(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
                                    @PathVariable UUID fichaId, @Valid @RequestBody AtualizarFichaRequest pedido) {
         return servico.atualizar(mesaId, fichaId, principal.getId(), pedido);
+    }
+
+    /** Foto do personagem: o corpo é a própria imagem (PNG, JPEG ou WebP, até 512 KB). */
+    @PutMapping(value = "/{fichaId}/foto", consumes = {"image/png", "image/jpeg", "image/webp"})
+    public FichaResponse definirFoto(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                                     @PathVariable UUID fichaId, @RequestBody byte[] imagem) {
+        return servico.definirFoto(mesaId, fichaId, principal.getId(), imagem);
+    }
+
+    @DeleteMapping("/{fichaId}/foto")
+    public FichaResponse removerFoto(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                                     @PathVariable UUID fichaId) {
+        return servico.removerFoto(mesaId, fichaId, principal.getId());
+    }
+
+    /** A URL leva {@code ?v=fotoVersao}: cada troca muda a URL, então o navegador pode guardar a imagem. */
+    @GetMapping("/{fichaId}/foto")
+    public ResponseEntity<byte[]> foto(@AuthenticationPrincipal UsuarioPrincipal principal, @PathVariable UUID mesaId,
+                                       @PathVariable UUID fichaId) {
+        FotoFicha foto = servico.foto(mesaId, fichaId, principal.getId());
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(foto.getTipo()))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(365)).cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .body(foto.getConteudo());
     }
 
     /** Exclui a ficha: o mestre, qualquer uma; o jogador, só a própria. */

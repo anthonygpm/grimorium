@@ -24,6 +24,7 @@ import io.github.anthonygpm.grimorium.ficha.FichaDtos.CriarFichaRequest;
 import io.github.anthonygpm.grimorium.ficha.FichaDtos.FichaResponse;
 import io.github.anthonygpm.grimorium.historico.HistoricoFichaService;
 import io.github.anthonygpm.grimorium.historico.TipoAlteracaoFicha;
+import io.github.anthonygpm.grimorium.imagem.FormatoDeImagem;
 import io.github.anthonygpm.grimorium.mesa.Papel;
 import io.github.anthonygpm.grimorium.mesa.Participacao;
 import io.github.anthonygpm.grimorium.mesa.ParticipacaoRepository;
@@ -53,6 +54,7 @@ public class FichaService {
     private final EstadoFichaService estados;
     private final JsonMapper jsonMapper;
     private final HistoricoFichaService historico;
+    private final FotoFichaRepository fotos;
     private final ApplicationEventPublisher eventos;
     private final PublicadorDaMesa publicador;
 
@@ -62,8 +64,9 @@ public class FichaService {
     public FichaService(FichaRepository fichas, ParticipacaoRepository participacoes,
                         CalculadoraDeFichaPersistida calculadora, AvaliadorDeFicha avaliador,
                         EstadoFichaService estados, JsonMapper jsonMapper,
-                        HistoricoFichaService historico, ApplicationEventPublisher eventos,
-                        PublicadorDaMesa publicador) {
+                        HistoricoFichaService historico, FotoFichaRepository fotos,
+                        ApplicationEventPublisher eventos, PublicadorDaMesa publicador) {
+        this.fotos = fotos;
         this.eventos = eventos;
         this.publicador = publicador;
         this.fichas = fichas;
@@ -83,6 +86,13 @@ public class FichaService {
 
         Ficha ficha = fichas.save(new Ficha(mesaId, donoId, pedido.nome().trim(), jsonMapper.writeValueAsString(valores)));
         estados.criarParaFicha(ficha.getId(), mesaId, donoId, ficha.getNome());
+        // Ficha a partir de um personagem pronto: nasce com a foto dele.
+        if (pedido.personagem() != null) {
+            var pronto = calculadora.definicaoDaMesa(mesaId).personagem(pedido.personagem())
+                    .orElseThrow(() -> new RequisicaoInvalidaException("personagem",
+                            "O sistema desta mesa não tem o personagem pronto \"" + pedido.personagem() + "\"."));
+            FormatoDeImagem.deDataUrl(pronto.foto()).ifPresent(foto -> salvarFoto(ficha, foto));
+        }
         historico.registrar(mesaId, ficha.getId(), usuarioId, TipoAlteracaoFicha.FICHA,
                 "ficha", null, ficha.getNome(), "Ficha criada");
         return resposta(ficha);
@@ -181,6 +191,66 @@ public class FichaService {
         return new LinkedHashMap<>(valores);
     }
 
+    /** Troca a foto do personagem (no lugar das letras). Mesma regra de editar a ficha. */
+    @Transactional
+    public FichaResponse definirFoto(UUID mesaId, UUID fichaId, UUID usuarioId, byte[] dados) {
+        Ficha ficha = carregarEditavel(mesaId, fichaId, usuarioId);
+        if (dados == null || dados.length == 0) {
+            throw new RequisicaoInvalidaException("foto", "Envie uma imagem.");
+        }
+        if (dados.length > FormatoDeImagem.TAMANHO_MAXIMO) {
+            throw new RequisicaoInvalidaException("foto", "A imagem passa de 512 KB.");
+        }
+        if (FormatoDeImagem.tipoDe(dados).isEmpty()) {
+            throw new RequisicaoInvalidaException("foto", "Use uma imagem PNG, JPEG ou WebP.");
+        }
+        salvarFoto(ficha, dados);
+        return resposta(ficha);
+    }
+
+    /** Volta às letras. */
+    @Transactional
+    public FichaResponse removerFoto(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        Ficha ficha = carregarEditavel(mesaId, fichaId, usuarioId);
+        fotos.deleteById(fichaId);
+        ficha.definirFotoVersao(null);
+        fichas.save(ficha);
+        estados.aoTrocarFoto(fichaId, mesaId, null);
+        return resposta(ficha);
+    }
+
+    /** A foto, para quem vê a ficha (NPC só o mestre). */
+    @Transactional(readOnly = true)
+    public FotoFicha foto(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        buscarVisivel(mesaId, fichaId, usuarioId, participacao);
+        return fotos.findById(fichaId).orElseThrow(() -> new RecursoNaoEncontradoException("Esta ficha não tem foto."));
+    }
+
+    private Ficha carregarEditavel(UUID mesaId, UUID fichaId, UUID usuarioId) {
+        Participacao participacao = exigirParticipacao(mesaId, usuarioId);
+        Ficha ficha = buscarVisivel(mesaId, fichaId, usuarioId, participacao);
+        if (participacao.getPapel() != Papel.MESTRE && !ficha.pertenceA(usuarioId)) {
+            throw new AcessoNegadoException("Você só pode mudar a foto da própria ficha.");
+        }
+        return ficha;
+    }
+
+    private void salvarFoto(Ficha ficha, byte[] dados) {
+        String tipo = FormatoDeImagem.tipoDe(dados).orElseThrow();
+        FotoFicha foto = fotos.findById(ficha.getId()).orElse(null);
+        if (foto == null) {
+            foto = new FotoFicha(ficha.getId(), tipo, dados);
+        } else {
+            foto.substituir(tipo, dados);
+        }
+        fotos.save(foto);
+        long versao = System.currentTimeMillis();
+        ficha.definirFotoVersao(versao);
+        fichas.save(ficha);
+        estados.aoTrocarFoto(ficha.getId(), ficha.getMesaId(), versao);
+    }
+
     /**
      * Exclui a ficha por engano ou de vez. O mestre exclui qualquer uma; o jogador, só a própria.
      * Saem junto o estado ao vivo, o histórico de alterações (cascata no banco) e o combatente no
@@ -262,6 +332,7 @@ public class FichaService {
                 sistema,
                 calculadora.lerValoresBase(ficha.getValoresBase()),
                 calculadora.calcular(ficha.getId()).todos(),
-                ficha.getAtualizadoEm());
+                ficha.getAtualizadoEm(),
+                ficha.getFotoVersao());
     }
 }

@@ -1,6 +1,7 @@
 package io.github.anthonygpm.grimorium.sistema;
 
 import java.util.List;
+import java.util.Map;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 
@@ -20,13 +21,38 @@ public record DefinicaoSistema(
         List<Campo> campos,
         List<Derivado> derivados,
         List<Recurso> recursos,
-        DadoDePavor dadoDePavor) {
+        DadoDePavor dadoDePavor,
+        List<Personagem> personagens) {
 
     public static final int FORMATO_ATUAL = 1;
 
     public DefinicaoSistema(Integer formato, String id, String nome, String versao, String descricao,
                             List<Grupo> grupos, List<Campo> campos, List<Derivado> derivados, List<Recurso> recursos) {
-        this(formato, id, nome, versao, descricao, grupos, campos, derivados, recursos, null);
+        this(formato, id, nome, versao, descricao, grupos, campos, derivados, recursos, null, null);
+    }
+
+    public List<Personagem> personagens() {
+        return personagens == null ? List.of() : personagens;
+    }
+
+    /** O personagem pronto com esta chave, se houver. */
+    public java.util.Optional<Personagem> personagem(String chave) {
+        return personagens().stream().filter(p -> p != null && chave.equals(p.chave())).findFirst();
+    }
+
+    /**
+     * Personagem pronto (ex.: as fichas prontas de uma aventura): ao criar uma ficha, dá para
+     * partir dele, com os valores preenchidos e a foto.
+     *
+     * @param valoresBase valores dos campos do sistema (os ausentes ficam no padrão)
+     * @param foto        data URL de uma imagem PNG, JPEG ou WebP (opcional)
+     */
+    public record Personagem(String chave, String nome, String descricao, Map<String, Object> valoresBase,
+                             String foto) {
+
+        public Map<String, Object> valoresBase() {
+            return valoresBase == null ? Map.of() : valoresBase;
+        }
     }
 
     /**

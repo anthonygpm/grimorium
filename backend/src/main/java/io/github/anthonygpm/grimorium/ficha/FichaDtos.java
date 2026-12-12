@@ -19,10 +19,12 @@ public final class FichaDtos {
      *               Para o jogador, a ficha é sempre dele.
      * @param valoresBase opcional; campos ausentes usam o padrão do sistema
      */
+    /** @param personagem chave de um personagem pronto do sistema: a ficha nasce com a foto dele */
     public record CriarFichaRequest(
             @NotBlank @Size(max = 80) String nome,
             UUID donoId,
-            Map<String, Object> valoresBase) {
+            Map<String, Object> valoresBase,
+            @Size(max = 50) String personagem) {
     }
 
     /** Substitui nome e valores base de uma vez (campos ausentes voltam ao padrão do sistema). */
@@ -51,6 +53,7 @@ public final class FichaDtos {
             String sistema,
             Map<String, Object> valoresBase,
             Map<String, Integer> calculados,
-            Instant atualizadoEm) {
+            Instant atualizadoEm,
+            Long fotoVersao) {
     }
 }

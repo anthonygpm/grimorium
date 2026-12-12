@@ -10,14 +10,27 @@ interface Props {
   className?: string
   /** "cobrir" preenche a área inteira e corta as sobras (capas e abertura). */
   ajuste?: 'conter' | 'cobrir'
+  /** Foto do personagem: quando há, aparece no lugar da letra. */
+  foto?: string | null
 }
 
 /**
  * Letra capitular iluminada: a inicial do nome em ouro sobre um fundo adamascado,
  * como nas iluminuras. Faz o papel de retrato do personagem e de capa da mesa.
  */
-export function Capitular({ nome, tinta, letra, className, ajuste = 'conter' }: Props) {
+export function Capitular({ nome, tinta, letra, className, ajuste = 'conter', foto }: Props) {
   const id = useId()
+  if (foto) {
+    return (
+      <img
+        className={['capitular', 'capitular-foto', className].filter(Boolean).join(' ')}
+        src={foto}
+        alt=""
+        loading="lazy"
+        decoding="async"
+      />
+    )
+  }
   const cor = tinta ?? tintaDe(nome)
   const desenho = (semente(nome) >>> 3) % 4
   const padrao = `malha-${id}`

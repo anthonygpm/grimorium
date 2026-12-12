@@ -6,6 +6,7 @@ import {
   api,
   ErroApi,
   rotuloSistema,
+  urlDaFoto,
   type ConviteInfo,
   type DefinicaoSistema,
   type EncontroEstado,
@@ -340,7 +341,7 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
             <dl className="mesa-dados">
               <div>
                 <dt>Sistema</dt>
-                <dd>{rotuloSistema(mesa.sistema)}</dd>
+                <dd>{definicao?.nome ?? rotuloSistema(mesa.sistema)}</dd>
               </div>
               <div>
                 <dt>Você é</dt>
@@ -373,7 +374,14 @@ export function TelaMesa({ mesaId, usuarioId, aoVoltar, aoSerRemovido }: Props) 
         <>
           {encontroEstado.encontro && daVez && (
             <button type="button" className="vez" onClick={() => setAba('combate')}>
-              <Capitular nome={daVez.nome} tinta={daVez.npc ? 'carvao' : undefined} />
+              <Capitular
+                nome={daVez.nome}
+                tinta={daVez.npc ? 'carvao' : undefined}
+                foto={(() => {
+                  const estado = daVez.fichaId ? estados.find((e) => e.fichaId === daVez.fichaId) : undefined
+                  return estado ? urlDaFoto(mesaId, estado.fichaId, estado.fotoVersao) : null
+                })()}
+              />
               <span>
                 Vez de <strong>{daVez.nome}</strong>
               </span>

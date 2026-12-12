@@ -93,6 +93,15 @@ public class EstadoFichaService {
         });
     }
 
+    /** A foto da ficha mudou: o card ao vivo troca as letras pela foto (ou volta às letras). */
+    @Transactional
+    public void aoTrocarFoto(UUID fichaId, UUID mesaId, Long fotoVersao) {
+        estados.findByFichaIdAndMesaId(fichaId, mesaId).ifPresent(estado -> {
+            estado.definirFotoVersao(fotoVersao);
+            salvarEPublicar(mesaId, estado, calculadora.calcular(fichaId));
+        });
+    }
+
     /** A ficha mudou de dono: o estado acompanha e a mesa ao vivo recebe quem pode editar. */
     @Transactional
     public void aoTrocarDono(UUID fichaId, UUID mesaId, UUID donoId) {
@@ -241,7 +250,8 @@ public class EstadoFichaService {
                 pvMax,
                 estado.getPvTemporario(),
                 recursos,
-                estado.getAtualizadoEm());
+                estado.getAtualizadoEm(),
+                estado.getFotoVersao());
     }
 
     private Map<String, Integer> lerRecursosGastos(String json) {
