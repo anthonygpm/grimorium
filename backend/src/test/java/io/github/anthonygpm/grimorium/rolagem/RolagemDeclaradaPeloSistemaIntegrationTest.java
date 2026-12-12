@@ -44,7 +44,8 @@ class RolagemDeclaradaPeloSistemaIntegrationTest {
               ],
               "derivados": [
                 { "chave": "dano", "rotulo": "Dano", "formula": "bonus_arma", "rolagem": "1d{luta}+{bonus_arma}" }
-              ]
+              ],
+              "recursos": [ { "chave": "pv", "rotulo": "Pontos de vida", "maximo": "10" } ]
             }""";
 
     private URI uri(String caminho) {
