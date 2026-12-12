@@ -17,9 +17,11 @@ import { Capitular } from '../componentes/Capitular.tsx'
 interface Props {
   aoEntrar: (usuario: Usuario) => void
   conviteToken?: string | null
+  /** A sessão caiu no meio do uso: avisa antes do formulário. */
+  sessaoExpirou?: boolean
 }
 
-export function TelaEntrada({ aoEntrar, conviteToken }: Props) {
+export function TelaEntrada({ aoEntrar, conviteToken, sessaoExpirou = false }: Props) {
   const [discordDisponivel, setDiscordDisponivel] = useState(false)
   const [convite, setConvite] = useState<ConvitePublico | null>(null)
   const [erroConvite, setErroConvite] = useState<string | null>(null)
@@ -71,6 +73,11 @@ export function TelaEntrada({ aoEntrar, conviteToken }: Props) {
             </Alert>
           )}
 
+          {sessaoExpirou && (
+            <Alert color="ouro" title="Sua sessão expirou">
+              Entre de novo para continuar de onde parou.
+            </Alert>
+          )}
           {erroConvite && (
             <Alert color="vermelhao" title="Convite indisponível">
               {erroConvite}

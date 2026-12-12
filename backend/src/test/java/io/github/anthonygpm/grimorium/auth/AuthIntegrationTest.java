@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Fluxo completo de autenticação por HTTP, como o navegador faria:
@@ -24,6 +25,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private Environment environment;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private HttpClient navegador;
 
@@ -140,5 +144,20 @@ class AuthIntegrationTest {
 
         assertThat(resposta.statusCode()).isEqualTo(200);
         assertThat(resposta.body()).contains("\"senha\":true", "\"discord\":false");
+    }
+
+    @Test
+    void sessaoFicaNoBancoEOCookieNaoDependeDaMemoriaDoServidor() throws Exception {
+        long antes = jdbc.queryForObject("select count(*) from spring_session", Long.class);
+
+        post("/api/auth/cadastro", cadastro("Persistente", emailUnico(), "senha-segura"));
+
+        // A sessão está no PostgreSQL (Spring Session JDBC): um deploy ou o servidor dormir não desloga.
+        assertThat(jdbc.queryForObject("select count(*) from spring_session", Long.class)).isGreaterThan(antes);
+        assertThat(get("/api/auth/eu").statusCode()).isEqualTo(200);
+
+        // Sair apaga a sessão.
+        post("/api/auth/logout", "{}");
+        assertThat(get("/api/auth/eu").statusCode()).isEqualTo(401);
     }
 }
