@@ -1,6 +1,7 @@
 package io.github.anthonygpm.grimorium.ficha;
 
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,4 +33,12 @@ public interface FichaCalculada {
 
     /** Todos os valores calculados, sem ordem garantida. */
     Map<String, Integer> todos();
+
+    /**
+     * Expressão de dados pronta para rolar a chave, quando o sistema declara uma
+     * {@code rolagem} para ela (ex.: {@code 1d8+1d6}). Vazio = rolagem padrão, 1d20 + valor.
+     */
+    default Optional<String> expressaoDeRolagem(String chave) {
+        return Optional.empty();
+    }
 }

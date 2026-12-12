@@ -14,6 +14,7 @@ import com.ezylang.evalex.data.EvaluationValue;
 import com.ezylang.evalex.parser.ParseException;
 
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema;
+import io.github.anthonygpm.grimorium.sistema.ExpressaoDeRolagem;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Campo;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Derivado;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoSistema.Recurso;
@@ -62,7 +63,20 @@ public class AvaliadorDeFicha {
             resultado.put(recurso.chaveDoMaximo(), calcular(recurso.chaveDoMaximo(), recurso.maximo(), variaveis));
         }
 
-        return new ValoresCalculados(fichaId, resultado);
+        // Rolagens declaradas pelo sistema, já com os valores desta ficha (ex.: 1d{fisico}+1d{luta} -> 1d8+1d6).
+        Map<String, String> rolagens = new HashMap<>();
+        for (Campo campo : sistema.campos()) {
+            if (campo.rolagem() != null) {
+                rolagens.put(campo.chave(), ExpressaoDeRolagem.resolver(campo.rolagem(), resultado));
+            }
+        }
+        for (Derivado derivado : sistema.derivados()) {
+            if (derivado.rolagem() != null) {
+                rolagens.put(derivado.chave(), ExpressaoDeRolagem.resolver(derivado.rolagem(), resultado));
+            }
+        }
+
+        return new ValoresCalculados(fichaId, resultado, rolagens);
     }
 
     private static Object valorDoCampo(Campo campo, Object informado) {

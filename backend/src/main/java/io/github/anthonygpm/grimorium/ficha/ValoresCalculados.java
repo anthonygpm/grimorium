@@ -2,17 +2,30 @@ package io.github.anthonygpm.grimorium.ficha;
 
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
  * Implementação padrão e imutável de {@link FichaCalculada} sobre um mapa de valores.
  * Usada tanto pela calculadora falsa quanto, depois, pelo motor real.
  */
-public record ValoresCalculados(UUID fichaId, Map<String, Integer> valores) implements FichaCalculada {
+public record ValoresCalculados(UUID fichaId, Map<String, Integer> valores, Map<String, String> rolagens)
+        implements FichaCalculada {
 
     public ValoresCalculados {
         Objects.requireNonNull(fichaId, "fichaId");
         valores = Map.copyOf(valores);
+        rolagens = Map.copyOf(rolagens);
+    }
+
+    /** Sem rolagens declaradas: todas as chaves rolam 1d20 + valor. */
+    public ValoresCalculados(UUID fichaId, Map<String, Integer> valores) {
+        this(fichaId, valores, Map.of());
+    }
+
+    @Override
+    public Optional<String> expressaoDeRolagem(String chave) {
+        return Optional.ofNullable(rolagens.get(chave));
     }
 
     @Override

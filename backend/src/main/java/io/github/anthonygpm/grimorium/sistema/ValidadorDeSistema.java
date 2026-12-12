@@ -62,6 +62,18 @@ public class ValidadorDeSistema {
                 validarFormula(recurso.maximo(), "recursos[" + i + "].maximo", chavesDeFormula, erros);
             }
         }
+        for (int i = 0; i < definicao.campos().size(); i++) {
+            var campo = definicao.campos().get(i);
+            if (campo != null && campo.rolagem() != null) {
+                validarRolagem(campo.rolagem(), "campos[" + i + "].rolagem", chavesDeFormula, erros);
+            }
+        }
+        for (int i = 0; i < definicao.derivados().size(); i++) {
+            var derivado = definicao.derivados().get(i);
+            if (derivado != null && derivado.rolagem() != null) {
+                validarRolagem(derivado.rolagem(), "derivados[" + i + "].rolagem", chavesDeFormula, erros);
+            }
+        }
 
         return erros.lista;
     }
@@ -222,6 +234,19 @@ public class ValidadorDeSistema {
         d.campos().stream().filter(c -> c != null && c.chave() != null).forEach(c -> chaves.add(c.chave()));
         d.derivados().stream().filter(c -> c != null && c.chave() != null).forEach(c -> chaves.add(c.chave()));
         return chaves;
+    }
+
+    private void validarRolagem(String modelo, String caminho, Set<String> chavesDaFicha, Erros erros) {
+        String problema = ExpressaoDeRolagem.problemaDeFormato(modelo);
+        if (problema != null) {
+            erros.add(caminho, problema);
+            return;
+        }
+        for (String chave : ExpressaoDeRolagem.chavesCitadas(modelo)) {
+            if (!chavesDaFicha.contains(chave)) {
+                erros.add(caminho, "\"" + chave + "\" não é um campo nem um derivado deste sistema.");
+            }
+        }
     }
 
     private void registrarChave(String chave, String caminho, Set<String> chaves, Erros erros) {

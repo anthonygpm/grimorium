@@ -214,6 +214,8 @@ export interface CampoSistema {
   min: number | null
   max: number | null
   grupo: string | null
+  /** Como a aba "Da ficha" rola este valor (ex.: 1d{fisico}+1d{luta}); sem ela, 1d20 + valor. */
+  rolagem?: string | null
 }
 
 export interface DerivadoSistema {
@@ -221,6 +223,8 @@ export interface DerivadoSistema {
   rotulo: string
   formula: string
   grupo: string | null
+  /** Como a aba "Da ficha" rola este valor (ex.: 1d{fisico}+1d{luta}); sem ela, 1d20 + valor. */
+  rolagem?: string | null
 }
 
 export interface RecursoSistema {

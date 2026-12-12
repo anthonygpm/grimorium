@@ -203,4 +203,31 @@ public class LeitorDeDefinicaoTest {
 
         assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho).containsExactly("campos");
     }
+
+    @Test
+    void rolagemDeclaradaComChavesDaFichaEAceita() {
+        var definicao = exemplo();
+        item(definicao, "campos", 1).put("rolagem", "1d{forca} + 1d{constituicao}");
+        item(definicao, "derivados", 0).put("rolagem", "1d20+{atletismo}");
+
+        DefinicaoSistema lida = leitor.ler(json.writeValueAsString(definicao));
+
+        assertThat(lida.campos().get(1).rolagem()).isEqualTo("1d{forca} + 1d{constituicao}");
+        assertThat(lida.derivados().getFirst().rolagem()).isEqualTo("1d20+{atletismo}");
+        assertThat(lida.campos().getFirst().rolagem()).isNull();
+    }
+
+    @Test
+    void rolagemComChaveInexistenteOuSemDadoERecusadaComOCaminho() {
+        var definicao = exemplo();
+        item(definicao, "campos", 1).put("rolagem", "1d{forca}+1d{lutaa}");
+        item(definicao, "campos", 2).put("rolagem", "{constituicao}+2");
+        item(definicao, "derivados", 0).put("rolagem", "1d{forca}*2");
+
+        assertThat(erros(definicao)).extracting(ErroDeDefinicao::caminho, e -> e.mensagem().substring(0, 12))
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple("campos[1].rolagem", "\"lutaa\" não "),
+                        org.assertj.core.groups.Tuple.tuple("campos[2].rolagem", "A expressão "),
+                        org.assertj.core.groups.Tuple.tuple("derivados[0].rolagem", "Expressão in"));
+    }
 }
