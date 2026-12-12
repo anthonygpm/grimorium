@@ -1,24 +1,37 @@
 # Grimorium
 
-Plataforma web para mesas de RPG: fichas calculadas automaticamente, vida e recursos em tempo real e histórico de rolagens, para jogar junto com o Tabletop Simulator.
+Plataforma web para mesas de RPG, feita para jogar junto com o Tabletop Simulator. O site calcula as fichas, mostra a vida e os recursos de todos em tempo real e guarda o histórico de rolagens; o tabuleiro continua no TTS.
 
-Sistemas iniciais: D&D 5e e Ordem Paranormal. Novos sistemas podem ser cadastrados por qualquer mestre.
+**Site:** https://grimorium-jbqn.onrender.com (Render + Neon, veja [Deploy](docs/deploy.md)). O primeiro acesso depois de um tempo parado leva de 1 a 2 minutos, enquanto o servidor acorda.
 
-> Projeto em desenvolvimento.
+## O que o site faz
+
+| Área | Funcionalidades |
+| --- | --- |
+| Contas | Cadastro com e-mail e senha ou login com Discord. Contas com o mesmo e-mail verificado se unem |
+| Mesas | Qualquer usuário cria a sua mesa e é o mestre dela. Jogadores entram por link de convite |
+| Sistemas | D&D 5e (SRD 5.1) vem com o site. Outros sistemas são importados em JSON na aba **Sistemas**, por qualquer usuário, e ficam disponíveis para todos. Só quem importou atualiza ou arquiva |
+| Fichas | Valores calculados por fórmulas do sistema (modificadores, perícias, PV máximo, recursos). As regras avisam, nunca bloqueiam |
+| Mesa ao vivo | PV, PV temporário e recursos de cada personagem, com encontro (iniciativa, rodadas e turnos), tudo atualizado em tempo real |
+| Rolagens | Expressões livres (`2d6+3`), vantagem e desvantagem, rolagem direto da ficha (inclusive sistemas de "dado + dado", como Ordem Paranormal 2), rolagens secretas do mestre e registro manual das rolagens feitas no TTS. Dado 3D e histórico da mesa |
+| Histórico das fichas | O mestre vê quem mudou o quê em cada ficha: valores, PV, recursos e ajustes feitos por atualização de sistema |
 
 ## Estrutura
 
 | Pasta | Conteúdo |
 | --- | --- |
-| `backend/` | API em Spring Boot 4 (Java 21, Maven), PostgreSQL, Flyway, OpenAPI |
-| `frontend/` | React + TypeScript + Vite + Mantine |
+| `backend/` | API em Spring Boot 4 (Java 21, Maven): PostgreSQL com Flyway, Spring Security (sessão e OAuth2 do Discord), WebSocket/STOMP para o tempo real, EvalEx para as fórmulas dos sistemas e OpenAPI |
+| `frontend/` | React 19 + TypeScript + Vite + Mantine. Em produção, o front é compilado para dentro do JAR e servido pelo próprio Spring |
+| `docs/` | Documentação (lista abaixo) |
+| `Dockerfile`, `render.yaml` | Imagem única de produção e o Blueprint do Render |
 | `compose.yaml` | PostgreSQL para desenvolvimento local |
+| `.github/workflows/` | CI (`backend`, `frontend`, `imagem`) e backup diário do banco |
 
 ## Documentação
 
-- [Deploy no Render + Neon](docs/deploy.md): servidor e banco gratuitos, deploy automático e backup diário
-- [Chaves calculadas do D&D 5e](docs/chaves-dnd5e.md): contrato `FichaCalculada` entre as trilhas
-- [Formato de definição de sistema](docs/formato-sistema.md): como descrever um sistema de RPG em JSON
+- [Formato de definição de sistema](docs/formato-sistema.md): como descrever um sistema de RPG em JSON, incluindo rolagens declaradas e a importação pelo site
+- [Chaves calculadas do D&D 5e](docs/chaves-dnd5e.md): o que a ficha de D&D calcula e com que nome
+- [Deploy no Render + Neon](docs/deploy.md): servidor e banco gratuitos, deploy automático, backup diário criptografado e login com Discord em produção
 
 ## Rodando localmente
 
@@ -39,7 +52,7 @@ npm install
 npm run dev
 ```
 
-A tela inicial mostra se a API e o banco estão no ar.
+O Vite repassa `/api`, `/ws` e o login do Discord para o back-end, então o site abre em `http://localhost:5173`.
 
 | Endereço | O que é |
 | --- | --- |
@@ -60,13 +73,24 @@ A tela inicial mostra se a API e o banco estão no ar.
      set -a; source ../.env; set +a
      mvn spring-boot:run -Dspring-boot.run.profiles=discord
      ```
-  O botão "Entrar com Discord" aparece sozinho quando o perfil está ativo.
+  O botão "Entrar com Discord" aparece sozinho quando o perfil está ativo. Para produção, veja a seção 4 de [docs/deploy.md](docs/deploy.md).
 
 A sessão fica num cookie HttpOnly (`SameSite=Lax`); o front nunca guarda token.
 
 ## Testes
 
-Os testes do back-end sobem a aplicação contra um PostgreSQL real, então rode `docker compose up -d` antes de `mvn verify`. No CI, o GitHub Actions sobe o banco sozinho.
+- **Back-end:** os testes sobem a aplicação contra um PostgreSQL real. Rode `docker compose up -d` antes de `mvn verify`.
+- **Front-end:** `npm run lint` e `npm run build`.
+
+No CI, o GitHub Actions sobe o banco sozinho (PostgreSQL 18, a mesma versão da produção; o `compose.yaml` local ainda usa a 17).
+
+## Como contribuir
+
+- **Pull requests:** toda mudança entra por PR na `main`, com 1 aprovação e os checks `backend` e `frontend` verdes, com a branch atualizada.
+- **Deploy:** cada merge na `main` vai para o ar sozinho, depois que o CI daquele commit passa.
+- **Migrations:** a numeração do Flyway (`V13__...`) segue a ordem de merge. Se outro PR entrar antes com o mesmo número, renumere a sua antes do merge.
+- **Conteúdo com direitos autorais:** não entra no repositório. Livros de sistema, como Ordem Paranormal, são importados direto no site do grupo pela aba **Sistemas**.
+- **Fórmulas de sistema:** são avaliadas só pelo EvalEx, com uma lista fechada de funções. Nunca use SpEL nem outro avaliador genérico para o que vem do usuário.
 
 ## Créditos
 
