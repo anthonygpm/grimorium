@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import io.github.anthonygpm.grimorium.estado.EstadoInvalidoException;
 import io.github.anthonygpm.grimorium.ficha.ErroDeCalculoException;
 import io.github.anthonygpm.grimorium.ficha.ValorBaseInvalidoException;
+import io.github.anthonygpm.grimorium.importacao.AtualizacaoPrecisaDeConfirmacaoException;
 import io.github.anthonygpm.grimorium.sistema.DefinicaoInvalidaException;
 
 /**
@@ -65,6 +66,13 @@ public class TratadorDeErros {
     ProblemDetail definicaoInvalida(DefinicaoInvalidaException e) {
         var problema = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "A definição do sistema tem problemas.");
         problema.setProperty("erros", e.erros());
+        return problema;
+    }
+
+    @ExceptionHandler(AtualizacaoPrecisaDeConfirmacaoException.class)
+    ProblemDetail atualizacaoPrecisaDeConfirmacao(AtualizacaoPrecisaDeConfirmacaoException e) {
+        var problema = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+        problema.setProperty("impactos", e.impactos());
         return problema;
     }
 

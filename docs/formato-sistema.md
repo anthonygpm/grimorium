@@ -132,6 +132,26 @@ Uma definição inválida é recusada com **todos** os problemas de uma vez, cad
 }
 ```
 
+## Importar pelo site
+
+Na aba **Sistemas** da tela inicial, qualquer pessoa logada importa um sistema, enviando o arquivo `.json` ou colando o texto. A validação é a mesma descrita em [Erros](#erros), e cada problema aparece na tela com o caminho no JSON.
+
+| Regra | Como funciona |
+| --- | --- |
+| Quem vê | Todos os usuários do site; qualquer um cria mesa com o sistema |
+| Quem altera | Só quem importou. Os sistemas que vêm com o Grimorium (D&D 5e) não mudam pelo site |
+| Id | Único no site e fixo: para trocar o id, importe como sistema novo |
+| Atualizar | A nova versão vale na hora para as mesas que já usam o sistema |
+| Campo removido ou com tipo novo | O site lista as fichas que têm valor nesse campo e pede confirmação; ao confirmar, o valor sai da ficha (o campo volta ao padrão) e a mudança entra no histórico da ficha |
+| Arquivar | O sistema some da lista ao criar mesa; as mesas que já usam continuam normais. Dá para desarquivar |
+| Tamanho | Até 1 MB por arquivo |
+
+O botão **Baixar JSON** de cada sistema baixa a definição atual, útil como ponto de partida para uma nova versão.
+
+Pela API: `POST /api/sistemas` (importar), `PUT /api/sistemas/{id}` (atualizar; responde `409` com `impactos` quando precisa de confirmação, e aceita `?confirmar=true`) e `PUT /api/sistemas/{id}/arquivado` com `{"arquivado": true}`. Todos recebem a definição como corpo, exceto o último.
+
+> Conteúdo com direitos autorais (ex.: Ordem Paranormal) **não entra no repositório**: importe o JSON direto no site do grupo.
+
 ## Ainda não suportado (próximas versões do formato)
 
 | Recurso | Quando |

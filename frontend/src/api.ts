@@ -277,6 +277,41 @@ export interface RegistroAlteracaoFicha {
   ocorridoEm: string
 }
 
+/** Sistema na lista da página "Sistemas" e na escolha do sistema da mesa. */
+export interface SistemaResumo {
+  id: string
+  nome: string
+  versao: string
+  descricao: string | null
+  /** Veio com o Grimorium (ex.: D&D 5e); ninguém altera pelo site. */
+  embutido: boolean
+  autorNome: string | null
+  /** Quem pediu a lista foi quem importou: só essa pessoa atualiza e arquiva. */
+  meu: boolean
+  /** Não aparece ao criar mesa; as mesas que já usam continuam normais. */
+  arquivado: boolean
+}
+
+/** Problema numa definição de sistema, com o caminho no JSON (ex.: derivados[3].formula). */
+export interface ErroDeDefinicao {
+  caminho: string
+  mensagem: string
+}
+
+/** Ficha que perde valores com a atualização do sistema (resposta 409 antes de confirmar). */
+export interface ImpactoNaFicha {
+  fichaId: string
+  fichaNome: string
+  mesaId: string
+  mesaNome: string
+  campos: { chave: string; valorAtual: string | null; motivo: string }[]
+}
+
+export interface ResultadoAtualizacaoSistema {
+  sistema: SistemaResumo
+  fichasAjustadas: number
+}
+
 const SISTEMAS_CONHECIDOS: Record<string, string> = {
   dnd5e: 'D&D 5e',
   'ordem-paranormal': 'Ordem Paranormal',
@@ -290,11 +325,23 @@ export function rotuloSistema(slug: string): string {
 export class ErroApi extends Error {
   readonly status: number
   readonly campos: Record<string, string>
+  /** Problemas de uma definição de sistema (importar/atualizar), cada um com o caminho. */
+  readonly erros: ErroDeDefinicao[]
+  /** Fichas afetadas por uma atualização de sistema que ainda precisa de confirmação. */
+  readonly impactos: ImpactoNaFicha[]
 
-  constructor(status: number, mensagem: string, campos: Record<string, string> = {}) {
+  constructor(
+    status: number,
+    mensagem: string,
+    campos: Record<string, string> = {},
+    erros: ErroDeDefinicao[] = [],
+    impactos: ImpactoNaFicha[] = [],
+  ) {
     super(mensagem)
     this.status = status
     this.campos = campos
+    this.erros = erros
+    this.impactos = impactos
   }
 }
 
@@ -306,7 +353,13 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 
   if (!resposta.ok) {
     const corpo = await resposta.json().catch(() => ({}))
-    throw new ErroApi(resposta.status, corpo.detail ?? `Erro ${resposta.status}`, corpo.campos ?? {})
+    throw new ErroApi(
+      resposta.status,
+      corpo.detail ?? `Erro ${resposta.status}`,
+      corpo.campos ?? {},
+      corpo.erros ?? [],
+      corpo.impactos ?? [],
+    )
   }
 
   if (resposta.status === 204) {
@@ -316,6 +369,19 @@ async function requisitar<T>(caminho: string, opcoes: RequestInit = {}): Promise
 }
 
 export const api = {
+  sistemas: () => requisitar<SistemaResumo[]>('/api/sistemas'),
+  /** O corpo é o texto do JSON como o mestre enviou; a validação é toda no servidor. */
+  importarSistema: (json: string) => requisitar<SistemaResumo>('/api/sistemas', { method: 'POST', body: json }),
+  atualizarSistema: (slug: string, json: string, confirmar = false) =>
+    requisitar<ResultadoAtualizacaoSistema>(
+      `/api/sistemas/${encodeURIComponent(slug)}${confirmar ? '?confirmar=true' : ''}`,
+      { method: 'PUT', body: json },
+    ),
+  arquivarSistema: (slug: string, arquivado: boolean) =>
+    requisitar<SistemaResumo>(`/api/sistemas/${encodeURIComponent(slug)}/arquivado`, {
+      method: 'PUT',
+      body: JSON.stringify({ arquivado }),
+    }),
   definicaoSistema: (slug: string) => requisitar<DefinicaoSistema>(`/api/sistemas/${encodeURIComponent(slug)}`),
   fichasDaMesa: (mesaId: string) => requisitar<Ficha[]>(`/api/mesas/${mesaId}/fichas`),
   historicoDaFicha: (mesaId: string, fichaId: string, limite = 100) =>
