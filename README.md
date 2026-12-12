@@ -2,7 +2,7 @@
 
 Plataforma web para mesas de RPG, feita para jogar junto com o Tabletop Simulator. O site calcula as fichas, mostra a vida e os recursos de todos em tempo real e guarda o histórico de rolagens; o tabuleiro continua no TTS.
 
-O site está no ar no Render, com o banco no Neon (veja [Deploy](docs/deploy.md)).
+**Site:** https://grimorium-jbqn.onrender.com (Render + Neon, veja [Deploy](docs/deploy.md)). O primeiro acesso depois de um tempo parado leva de 1 a 2 minutos, enquanto o servidor acorda.
 
 ## O que o site faz
 
