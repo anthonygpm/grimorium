@@ -11,7 +11,8 @@ public final class EstilosDeDado {
     public static final String PADRAO = "nanquim";
 
     public static final List<String> TODOS = List.of(
-            PADRAO, "classico", "galaxia", "ornamentado-amarelo", "ornamentado-vermelho", "ornamentado-azul");
+            PADRAO, "classico", "galaxia", "ornamentado-amarelo", "ornamentado-vermelho", "ornamentado-azul",
+            "ornamentado-verde", "entalhe");
 
     private EstilosDeDado() {
     }

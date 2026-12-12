@@ -15,6 +15,8 @@ export type EstiloDeDado =
   | 'ornamentado-amarelo'
   | 'ornamentado-vermelho'
   | 'ornamentado-azul'
+  | 'ornamentado-verde'
+  | 'entalhe'
 
 export interface Usuario {
   id: string

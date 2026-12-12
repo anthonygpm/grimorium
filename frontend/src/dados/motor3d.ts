@@ -1,6 +1,9 @@
 import * as THREE from 'three'
 
-import { sementeira, type Pintura } from './estilos.ts'
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
+
+import { type EstiloVisual, sementeira, type Pintura } from './estilos.ts'
+import { carregarModelo, familiaDoEstilo, instanciar, orientacaoDoValor } from './modelos3d.ts'
 
 /**
  * Dados em 3D com three.js, sem física: cada dado gira e para com o valor sorteado pelo
@@ -403,13 +406,27 @@ export interface Dado3D {
 
 const suavizar = (t: number) => 1 - (1 - t) ** 3
 
-/** Monta um dado (ou dois d10, no d100) numa cena própria, pronta para desenhar quadro a quadro. */
-export function montarDado({ lados, valor, pintura, fonte, pixels }: OpcoesDoDado3D): Dado3D {
+/** Luz de estúdio para os metais e o verniz dos modelos (gerada uma vez, no renderizador comum). */
+let ambiente: THREE.Texture | null = null
+function obterAmbiente(): THREE.Texture {
+  if (!ambiente) {
+    const pmrem = new THREE.PMREMGenerator(obterRenderizador())
+    ambiente = pmrem.fromScene(new RoomEnvironment(), 0.04).texture
+    pmrem.dispose()
+  }
+  return ambiente
+}
+
+/** Cena com as peças girando até o valor; descartarPecas libera o que é só delas. */
+function cenaComPecas(pecas: Peca[], lados: number, relevo: number, pixels: number, descartarPecas: () => void, comAmbiente: boolean): Dado3D {
   const cena = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera(26, 1, 0.1, 50)
   camera.position.set(0, 0, 5.2)
-  const relevo = pintura.relevo
-  cena.add(new THREE.AmbientLight(0xffffff, 1.4 - relevo * 0.6))
+  if (comAmbiente) {
+    cena.environment = obterAmbiente()
+    cena.environmentIntensity = 0.9
+  }
+  cena.add(new THREE.AmbientLight(0xffffff, (1.4 - relevo * 0.6) * (comAmbiente ? 0.35 : 1)))
   const luz = new THREE.DirectionalLight(0xffffff, 1.2 + relevo * 1.4)
   luz.position.set(-2.1, 3.1, 3.3)
   cena.add(luz)
@@ -417,14 +434,6 @@ export function montarDado({ lados, valor, pintura, fonte, pixels }: OpcoesDoDad
   contraluz.position.set(2.5, -1.5, 2)
   cena.add(contraluz)
 
-  // d100: dezena (00 a 90) e unidade (0 a 9), como na mesa física; 100 é 00 + 0.
-  const pecas: Peca[] =
-    lados === 100
-      ? [
-          { ...montarPeca(10, Math.floor((valor % 100) / 10) + 1, pintura, fonte, (v) => `${v - 1}0`.padStart(2, '0')), x: -0.62 },
-          { ...montarPeca(10, (valor % 10) + 1, pintura, fonte, (v) => String(v - 1)), x: 0.62 },
-        ]
-      : [{ ...montarPeca(lados === 4 || lados === 6 || lados === 8 || lados === 10 || lados === 12 ? lados : 20, valor, pintura, fonte, String), x: 0 }]
   const escala = lados === 100 ? 0.56 : lados === 6 ? 0.98 : 1
   for (const peca of pecas) {
     peca.objeto.scale.setScalar(escala)
@@ -448,15 +457,67 @@ export function montarDado({ lados, valor, pintura, fonte, pixels }: OpcoesDoDad
       r.render(cena, camera)
       return r.domElement
     },
-    descartar() {
-      cena.traverse((objeto) => {
-        if (objeto instanceof THREE.Mesh) {
-          objeto.geometry.dispose()
-          const material = objeto.material as THREE.MeshStandardMaterial
-          material.map?.dispose()
-          material.dispose()
-        }
-      })
-    },
+    descartar: descartarPecas,
   }
+}
+
+function giroInicial(): Pick<Peca, 'inicio' | 'eixo' | 'voltas'> {
+  return {
+    inicio: new THREE.Quaternion().setFromEuler(
+      new THREE.Euler(Math.random() * Math.PI * 2, Math.random() * Math.PI * 2, Math.random() * Math.PI * 2),
+    ),
+    eixo: new THREE.Vector3(Math.random() - 0.3, Math.random() + 0.4, Math.random() - 0.5).normalize(),
+    voltas: 3 + Math.random() * 2,
+  }
+}
+
+/** Monta um dado desenhado aqui mesmo (sólido simples), para quando o modelo não carrega. */
+export function montarDado({ lados, valor, pintura, fonte, pixels }: OpcoesDoDado3D): Dado3D {
+  // d100: dezena (00 a 90) e unidade (0 a 9), como na mesa física; 100 é 00 + 0.
+  const pecas: Peca[] =
+    lados === 100
+      ? [
+          { ...montarPeca(10, Math.floor((valor % 100) / 10) + 1, pintura, fonte, (v) => `${v - 1}0`.padStart(2, '0')), x: -0.62 },
+          { ...montarPeca(10, (valor % 10) + 1, pintura, fonte, (v) => String(v - 1)), x: 0.62 },
+        ]
+      : [{ ...montarPeca(lados === 4 || lados === 6 || lados === 8 || lados === 10 || lados === 12 ? lados : 20, valor, pintura, fonte, String), x: 0 }]
+  const cena = new THREE.Group()
+  pecas.forEach((p) => cena.add(p.objeto))
+  return cenaComPecas(pecas, lados, pintura.relevo, pixels, () => {
+    cena.traverse((objeto) => {
+      if (objeto instanceof THREE.Mesh) {
+        objeto.geometry.dispose()
+        const material = objeto.material as THREE.MeshStandardMaterial
+        material.map?.dispose()
+        material.dispose()
+      }
+    })
+  }, false)
+}
+
+/**
+ * Monta o dado com o modelo do Blender do estilo. No d10 o 10 aparece como 0; no d100,
+ * dezena (d10 de dezenas) e unidade. Rejeita se o modelo não carregar (aí vale o sólido simples).
+ */
+export async function montarDadoModelado(estilo: EstiloVisual, opcoes: OpcoesDoDado3D): Promise<Dado3D> {
+  const { lados, valor, pintura, pixels } = opcoes
+  const { familia, tinta } = familiaDoEstilo(estilo)
+  const naFace = (n: number) => (n === 0 ? 10 : n)
+  const pedidos: { arquivo: string; valor: number; x: number }[] =
+    lados === 100
+      ? [
+          { arquivo: 'd10-dezenas', valor: naFace(Math.floor((valor % 100) / 10)), x: -0.62 },
+          { arquivo: 'd10', valor: naFace(valor % 10), x: 0.62 },
+        ]
+      : [{ arquivo: `d${lados}`, valor, x: 0 }]
+  const modelos = await Promise.all(pedidos.map((p) => carregarModelo(familia, p.arquivo)))
+  const descartes: (() => void)[] = []
+  const pecas: Peca[] = modelos.map((modelo, i) => {
+    const { objeto, descartar } = instanciar(modelo, tinta)
+    descartes.push(descartar)
+    const grupo = new THREE.Group()
+    grupo.add(objeto)
+    return { objeto: grupo, fim: orientacaoDoValor(modelo.meta, pedidos[i].valor), x: pedidos[i].x, ...giroInicial() }
+  })
+  return cenaComPecas(pecas, lados, pintura.relevo, pixels, () => descartes.forEach((d) => d()), true)
 }

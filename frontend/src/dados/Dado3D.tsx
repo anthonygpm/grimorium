@@ -38,15 +38,23 @@ export function Dado3D({ lados, valor, estilo, destaque, tamanho, animar, atraso
     const token = (nome: string) => css.getPropertyValue(`--color-${nome}`).trim()
     const pintura = pinturaDe(estilo, token)
     const fonte = css.getPropertyValue(pintura.fonte === 'titulo' ? '--font-display' : '--font-body').trim() || 'serif'
-    const inicio = performance.now() + atrasoMs
+    let inicio = performance.now() + atrasoMs
     const fonteCarregada = document.fonts?.load(`600 48px ${fonte}`).catch(() => undefined) ?? Promise.resolve()
 
-    void Promise.all([carregarMotor3D(), fonteCarregada]).then(([{ montarDado }]) => {
+    void Promise.all([carregarMotor3D(), fonteCarregada]).then(async ([{ montarDado, montarDadoModelado }]) => {
       if (!vivo) {
         return
       }
-      const montado = montarDado({ lados, valor, pintura, fonte, pixels })
+      const opcoes = { lados, valor, pintura, fonte, pixels }
+      // Modelo do Blender; se não carregar (offline, arquivo ausente), o sólido desenhado aqui.
+      const montado = await montarDadoModelado(estilo, opcoes).catch(() => montarDado(opcoes))
+      if (!vivo) {
+        montado.descartar()
+        return
+      }
       dado = montado
+      // O giro começa quando o modelo chega, para não pular a animação.
+      inicio = Math.max(inicio, performance.now())
       const desenhar = (progresso: number) => {
         const imagem = montado.quadro(progresso)
         ctx.clearRect(0, 0, pixels, pixels)

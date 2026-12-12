@@ -16,12 +16,18 @@ import numpy as np
 from mathutils import Vector
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
-TIPO = sys.argv[1] if len(sys.argv) > 1 else "d20"
-ESTILO = sys.argv[2] if len(sys.argv) > 2 else "ornamentado"
-COR = sys.argv[3] if len(sys.argv) > 3 else "#1f8fd8"
+ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
+TIPO = ARGS[0] if len(ARGS) > 0 else "d20"
+ESTILO = ARGS[1] if len(ARGS) > 1 else "ornamentado"
+VALOR_PREVIA = int(ARGS[2]) if len(ARGS) > 2 else None
+DEZENAS = "--dezenas" in sys.argv  # d10 do d100: 00, 10, ..., 90
+SEM_PREVIA = "--sem-previa" in sys.argv
+COR_PREVIA = "#1f8fd8"  # tinta do ornamentado só na prévia (no site a cor vem do estilo)
 SAIDA = "/home/claude/blender/saida"
-FONTE = "/usr/share/fonts/truetype/google-fonts/ofl/crimsontext/CrimsonText-BoldItalic.ttf"
-CELULA = 384  # pixels por face no atlas
+SERIFA = "/usr/share/fonts/truetype/google-fonts/ofl/crimsontext/CrimsonText-BoldItalic.ttf"
+SEM_SERIFA = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+FONTE = SERIFA
+CELULA = {"d4": 320, "d6": 384, "d8": 320, "d10": 288, "d12": 256, "d20": 224}.get(TIPO, 256)
 SS = 2  # supersampling ao desenhar
 
 random.seed(7)
@@ -106,13 +112,13 @@ def numerar(faces):
 # ---------------------------------------------------------------- textura de cada face
 
 
-def fonte(tam):
-    return ImageFont.truetype(FONTE, int(tam))
+def fonte(tam, arquivo=None):
+    return ImageFont.truetype(arquivo or FONTE, int(tam))
 
 
-def texto_centrado(d, xy, texto, tam, cor, giro=0, img=None):
+def texto_centrado(d, xy, texto, tam, cor, giro=0, img=None, arquivo=None):
     """Desenha texto centrado (com giro) colando uma camada rodada."""
-    f = fonte(tam)
+    f = fonte(tam, arquivo)
     caixa = d.textbbox((0, 0), texto, font=f)
     w, h = caixa[2] - caixa[0], caixa[3] - caixa[1]
     camada = Image.new("L", (int(w * 1.6) + 4, int(h * 1.6) + 4), 0)
@@ -183,10 +189,10 @@ def pintar_ornamentado(pts, valor, rotulo, rin, rotulos_d4=None):
     d.line(poligono_interno(pts, rin * 0.1) + [poligono_interno(pts, rin * 0.1)[0]], fill=preto, width=larg)
     if rotulos_d4:
         for (x, y, g, t) in rotulos_d4:
-            r = rin * 0.34
+            r = rin * 0.44
             d.ellipse((x - r, y - r, x + r, y + r), fill=preto)
             arco_tracejado(d, (x, y), r * 1.2, preto, larg, n=18)
-            texto_centrado(d, (x, y), t, r * 1.25, 255, g, img)
+            texto_centrado(d, (x, y), t, r * 1.5, 255, g, img)
         for i, p in enumerate(pts):
             canto = (c[0] + (p[0] - c[0]) * 0.72, c[1] + (p[1] - c[1]) * 0.72)
             flor(d, canto, rin * 0.22, math.atan2(p[1] - c[1], p[0] - c[0]), preto)
@@ -227,41 +233,192 @@ def pintar_ornamentado(pts, valor, rotulo, rin, rotulos_d4=None):
     return img
 
 
-def pintar_pavor(pts, valor, rotulo, rin, rotulos_d4=None):
-    """Máscara do pavor: 255 = metal da moldura, 0 = vão escuro (gaiola)."""
+def ruido(tamanho, escala, semente):
+    """Ruído suave (0..1) do tamanho pedido, de uma grade pequena ampliada."""
+    rnd = np.random.default_rng(semente)
+    pequeno = Image.fromarray((rnd.random((escala, escala)) * 255).astype(np.uint8), "L")
+    return np.asarray(pequeno.resize((tamanho, tamanho), Image.BICUBIC), dtype=np.float32) / 255
+
+
+def cor_rgb(h):
+    return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], dtype=np.float32) / 255
+
+
+def compor(fundo, camadas):
+    """fundo: HxWx3 (0..1); camadas: [(mascara 0..1 HxW, cor rgb 0..1)] -> Image RGB."""
+    rgb = fundo.copy()
+    for m, c in camadas:
+        rgb = rgb * (1 - m[..., None]) + np.asarray(c, dtype=np.float32)[None, None] * m[..., None]
+    return Image.fromarray((np.clip(rgb, 0, 1) * 255).astype(np.uint8), "RGB")
+
+
+def numeros(img, d, c, rotulo, rin, rotulos_d4, arquivo, escala_um, escala_dois, raio_d4=0.5):
+    if rotulos_d4:
+        for (x, y, g, t) in rotulos_d4:
+            texto_centrado(d, (x, y), t, rin * raio_d4 * 1.9, 255, g, img, arquivo)
+    else:
+        texto_centrado(d, (c[0], c[1] - rin * 0.03), rotulo, rin * (escala_um if len(rotulo) == 1 else escala_dois), 255, 0, img, arquivo)
+
+
+# ---------------------------------------------------------------- famílias de estilo
+# Cada pintor devolve (cor RGB, altura L): altura alta = superfície, baixa = gravação.
+
+
+def pintar_familia_ornamentado(pts, rotulo, rin, rot_d4, semente):
+    m = pintar_ornamentado(pts, None, rotulo, rin, rot_d4)
+    return m.convert("RGB"), m
+
+
+def pintar_familia_pavor(pts, rotulo, rin, rot_d4, semente):
     L = CELULA * SS
     img = Image.new("L", (L, L), 0)
     d = ImageDraw.Draw(img)
     c = (L / 2, L / 2)
     n = len(pts)
-    # moldura junto às arestas
     interno = poligono_interno(pts, rin * 0.16)
     d.polygon(pts, fill=255)
     d.polygon(interno, fill=0)
-    # raios do anel até cada vértice, com ponta de flecha
+    if rot_d4:
+        for (x, y, g, t) in rot_d4:
+            r = rin * 0.4
+            d.ellipse((x - r, y - r, x + r, y + r), fill=255)
+            r2 = r * 0.8
+            d.ellipse((x - r2, y - r2, x + r2, y + r2), fill=30)
+            texto_centrado(d, (x, y), t, r2 * 1.5, 255, g, img)
+        for p in pts:
+            ang = math.atan2(p[1] - c[1], p[0] - c[0])
+            dist = math.hypot(p[0] - c[0], p[1] - c[1])
+            t = (c[0] + math.cos(ang) * dist * 0.86, c[1] + math.sin(ang) * dist * 0.86)
+            s2 = rin * 0.22
+            nx, ny = -math.sin(ang), math.cos(ang)
+            d.polygon([(t[0] + math.cos(ang) * s2, t[1] + math.sin(ang) * s2), (t[0] + nx * s2 * 0.6, t[1] + ny * s2 * 0.6), (t[0] - nx * s2 * 0.6, t[1] - ny * s2 * 0.6)], fill=255)
+    else:
+        for p in pts:
+            ang = math.atan2(p[1] - c[1], p[0] - c[0])
+            dist = math.hypot(p[0] - c[0], p[1] - c[1])
+            w = rin * 0.09
+            nx, ny = -math.sin(ang), math.cos(ang)
+            a = (c[0] + math.cos(ang) * rin * 0.6, c[1] + math.sin(ang) * rin * 0.6)
+            b = (c[0] + math.cos(ang) * dist * 0.86, c[1] + math.sin(ang) * dist * 0.86)
+            d.polygon([(a[0] + nx * w, a[1] + ny * w), (b[0] + nx * w * 0.5, b[1] + ny * w * 0.5), (b[0] - nx * w * 0.5, b[1] - ny * w * 0.5), (a[0] - nx * w, a[1] - ny * w)], fill=255)
+            t = (c[0] + math.cos(ang) * dist * 0.7, c[1] + math.sin(ang) * dist * 0.7)
+            s2 = rin * 0.2
+            d.polygon([(t[0] + math.cos(ang) * s2, t[1] + math.sin(ang) * s2), (t[0] + nx * s2 * 0.6, t[1] + ny * s2 * 0.6), (t[0] - nx * s2 * 0.6, t[1] - ny * s2 * 0.6)], fill=255)
+        for i in range(n * 2):
+            ang = math.pi * 2 * i / (n * 2) + math.atan2(pts[0][1] - c[1], pts[0][0] - c[0]) + math.pi / (n * 2)
+            r1 = rin * 0.78
+            d.arc((c[0] - r1, c[1] - r1, c[0] + r1, c[1] + r1), math.degrees(ang) - 12, math.degrees(ang) + 12, fill=255, width=int(rin * 0.05))
+        r = rin * 0.6
+        d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
+        r2 = rin * 0.5
+        d.ellipse((c[0] - r2, c[1] - r2, c[0] + r2, c[1] + r2), fill=30)
+        texto_centrado(d, (c[0], c[1] - r2 * 0.05), rotulo, r2 * (1.45 if len(rotulo) == 1 else 1.05), 255, 0, img)
+    img = img.resize((CELULA, CELULA), Image.LANCZOS)
+    metal = np.asarray(img, dtype=np.float32) / 255
+    T = CELULA
+    rnd = random.Random(semente)
+    # prata gasta: escovado (riscos horizontais finos), sujeira nos cantos dos vãos
+    escovado = np.repeat(ruido(T, 96, semente)[:, :1], T, axis=1) * 0.25 + ruido(T, 6, semente + 1) * 0.35
+    sujeira = 1 - np.asarray(img.filter(ImageFilter.GaussianBlur(T * 0.02)), dtype=np.float32) / 255
+    base = 0.5 + escovado * 0.2 - np.clip(sujeira * 1.4, 0, 0.55) * 0.45
+    fundo = np.stack([base * 1.0, base * 0.98, base * 0.95], axis=-1) * metal[..., None] + np.array([0.025, 0.022, 0.02])[None, None] * (1 - metal[..., None])
+    sangue = Image.new("L", (T, T), 0)
+    ds = ImageDraw.Draw(sangue)
+    for _ in range(int(T * T / 1300)):
+        x, y = rnd.uniform(0, T), rnd.uniform(0, T)
+        r = rnd.uniform(1, T * 0.022)
+        ds.ellipse((x - r, y - r, x + r, y + r), fill=255)
+        for _ in range(rnd.randint(1, 4)):
+            a = rnd.uniform(0, 6.28)
+            l = rnd.uniform(r, r * 4)
+            ds.line((x, y, x + math.cos(a) * l, y + math.sin(a) * l), fill=255, width=max(1, int(r / 3)))
+    s_ = np.asarray(sangue.filter(ImageFilter.GaussianBlur(0.6)), dtype=np.float32) / 255
+    cor = compor(fundo, [(s_ * 0.92, cor_rgb("#5e0a0c"))])
+    return cor, img.resize((CELULA * SS, CELULA * SS))
+
+
+def pintar_familia_entalhe(pts, rotulo, rin, rot_d4, semente):
+    """Preto com gravação branca: filetes duplos, raios do disco e losangos nos cantos."""
+    L = CELULA * SS
+    img = Image.new("L", (L, L), 0)
+    d = ImageDraw.Draw(img)
+    c = (L / 2, L / 2)
+    larg = max(3, int(L * 0.01))
+    for recuo in (0.1, 0.17):
+        poli = poligono_interno(pts, rin * recuo)
+        d.line(poli + [poli[0]], fill=255, width=larg)
+    if rot_d4:
+        for (x, y, g, t) in rot_d4:
+            r = rin * 0.3
+            d.ellipse((x - r, y - r, x + r, y + r), outline=255, width=larg)
+            texto_centrado(d, (x, y), t, r * 1.3, 255, g, img, SERIFA)
+        return img.convert("RGB"), Image.eval(img, lambda v: 255 - v)
+    raio = rin * 0.5
+    d.ellipse((c[0] - raio, c[1] - raio, c[0] + raio, c[1] + raio), outline=255, width=larg)
+    raios = 16
+    for k in range(raios):
+        ang = 2 * math.pi * k / raios
+        comprimento = rin * (0.74 if k % 2 == 0 else 0.64)
+        a = (c[0] + math.cos(ang) * raio * 1.1, c[1] + math.sin(ang) * raio * 1.1)
+        b = (c[0] + math.cos(ang) * comprimento, c[1] + math.sin(ang) * comprimento)
+        d.line((a, b), fill=255, width=larg)
+        if k % 2 == 0:
+            r = rin * 0.035
+            d.ellipse((b[0] - r, b[1] - r, b[0] + r, b[1] + r), fill=255)
     for p in pts:
         ang = math.atan2(p[1] - c[1], p[0] - c[0])
         dist = math.hypot(p[0] - c[0], p[1] - c[1])
-        w = rin * 0.09
+        q = (c[0] + math.cos(ang) * dist * 0.7, c[1] + math.sin(ang) * dist * 0.7)
+        s2 = rin * 0.1
         nx, ny = -math.sin(ang), math.cos(ang)
-        a = (c[0] + math.cos(ang) * rin * 0.6, c[1] + math.sin(ang) * rin * 0.6)
-        b = (c[0] + math.cos(ang) * dist * 0.86, c[1] + math.sin(ang) * dist * 0.86)
-        d.polygon([(a[0] + nx * w, a[1] + ny * w), (b[0] + nx * w * 0.5, b[1] + ny * w * 0.5), (b[0] - nx * w * 0.5, b[1] - ny * w * 0.5), (a[0] - nx * w, a[1] - ny * w)], fill=255)
-        t = (c[0] + math.cos(ang) * dist * 0.7, c[1] + math.sin(ang) * dist * 0.7)
-        s = rin * 0.2
-        d.polygon([(t[0] + math.cos(ang) * s, t[1] + math.sin(ang) * s), (t[0] + nx * s * 0.6, t[1] + ny * s * 0.6), (t[0] - nx * s * 0.6, t[1] - ny * s * 0.6)], fill=255)
-    # arcos entre os raios
-    for i in range(n * 2):
-        ang = math.pi * 2 * i / (n * 2) + math.atan2(pts[0][1] - c[1], pts[0][0] - c[0]) + math.pi / (n * 2)
-        r1 = rin * 0.78
-        d.arc((c[0] - r1, c[1] - r1, c[0] + r1, c[1] + r1), math.degrees(ang) - 12, math.degrees(ang) + 12, fill=255, width=int(rin * 0.05))
-    # anel e disco do número
-    r = rin * 0.6
-    d.ellipse((c[0] - r, c[1] - r, c[0] + r, c[1] + r), fill=255)
-    r2 = rin * 0.5
-    d.ellipse((c[0] - r2, c[1] - r2, c[0] + r2, c[1] + r2), fill=40)
-    texto_centrado(d, (c[0], c[1] - r2 * 0.05), rotulo, r2 * (1.45 if len(rotulo) == 1 else 1.05), 255, 0, img)
-    return img
+        d.polygon([(q[0] + math.cos(ang) * s2 * 1.6, q[1] + math.sin(ang) * s2 * 1.6), (q[0] + nx * s2, q[1] + ny * s2), (q[0] - math.cos(ang) * s2 * 1.6, q[1] - math.sin(ang) * s2 * 1.6), (q[0] - nx * s2, q[1] - ny * s2)], outline=255, width=larg)
+    texto_centrado(d, (c[0], c[1] - raio * 0.04), rotulo, raio * (1.5 if len(rotulo) == 1 else 1.1), 255, 0, img, SERIFA)
+    return img.convert("RGB"), Image.eval(img, lambda v: 255 - v)
+
+
+LISOS = {
+    # fundo (duas cores para ruído/degradê), cor do número, fonte, brilho
+    "classico": {"fundo": ("#0d0d10", "#16161b"), "numero": "#d4202c", "fonte": SEM_SERIFA, "brilho": 0},
+    "nanquim": {"fundo": ("#13265e", "#2647a8"), "numero": "#d9b45a", "fonte": SERIFA, "brilho": 0.5},
+    "galaxia": {"fundo": ("#1e0a34", "#8a1f9a"), "numero": "#e8b84a", "fonte": SEM_SERIFA, "brilho": 1.0},
+}
+
+
+def pintar_familia_liso(pts, rotulo, rin, rot_d4, semente):
+    cfg = LISOS[ESTILO]
+    L = CELULA * SS
+    img = Image.new("L", (L, L), 0)
+    d = ImageDraw.Draw(img)
+    c = (L / 2, L / 2)
+    numeros(img, d, c, rotulo, rin, rot_d4, cfg["fonte"], 1.55, 1.15)
+    T = CELULA
+    num = np.asarray(img.resize((T, T), Image.LANCZOS), dtype=np.float32) / 255
+    a, b = cor_rgb(cfg["fundo"][0]), cor_rgb(cfg["fundo"][1])
+    nuvem = ruido(T, 5, semente) * 0.7 + ruido(T, 14, semente + 7) * 0.3
+    fundo = a[None, None] * (1 - nuvem[..., None]) + b[None, None] * nuvem[..., None]
+    camadas = []
+    if cfg["brilho"]:
+        rnd = np.random.default_rng(semente)
+        brilho = (rnd.random((T, T)) > 1 - 0.006 * cfg["brilho"]).astype(np.float32)
+        brilho = np.asarray(Image.fromarray((brilho * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.5)), dtype=np.float32) / 255 * 2
+        camadas.append((np.clip(brilho, 0, 1) * 0.85, (1.0, 0.92, 0.98) if ESTILO == "galaxia" else cor_rgb("#e9c66a")))
+    camadas.append((num, cor_rgb(cfg["numero"])))
+    cor = compor(fundo, camadas)
+    return cor, Image.eval(img, lambda v: 255 - v)
+
+
+FAMILIAS = {
+    # chanfro, segmentos, recuo (espessura, profundidade) da face; corpo (cor, metal, aspereza); força do relevo
+    "ornamentado": dict(pintor=pintar_familia_ornamentado, chanfro=0.04, segmentos=3, recuo=(0.018, -0.012), corpo=((0.006, 0.006, 0.007), 0, 0.28), face=(0, 0.42), relevo=5.0),
+    "pavor": dict(pintor=pintar_familia_pavor, chanfro=0.06, segmentos=3, recuo=(0.05, -0.03), corpo=((0.16, 0.155, 0.15), 1, 0.52), face=(1, 0.5), relevo=9.0),
+    "entalhe": dict(pintor=pintar_familia_entalhe, chanfro=0.05, segmentos=3, recuo=(0.02, -0.008), corpo=((0.008, 0.008, 0.01), 0, 0.3), face=(0, 0.36), relevo=4.0),
+    "classico": dict(pintor=pintar_familia_liso, chanfro=0.11, segmentos=5, recuo=None, corpo=((0.006, 0.006, 0.008), 0, 0.18), face=(0, 0.2), relevo=6.0),
+    "nanquim": dict(pintor=pintar_familia_liso, chanfro=0.1, segmentos=5, recuo=None, corpo=((0.012, 0.03, 0.14), 0, 0.25), face=(0, 0.3), relevo=6.0),
+    "galaxia": dict(pintor=pintar_familia_liso, chanfro=0.11, segmentos=5, recuo=None, corpo=((0.05, 0.008, 0.11), 0, 0.12), face=(0, 0.14), relevo=6.0),
+}
+FAM = FAMILIAS[ESTILO]
+if ESTILO in ("classico", "galaxia"):
+    FONTE = SEM_SERIFA
 
 
 # ---------------------------------------------------------------- monta o dado
@@ -287,38 +444,32 @@ def montar():
             alto = (polo - centro).normalized()
         else:
             alto = (vs[0] - centro).normalized()
-        faces.append({"indice": f.index, "normal": normal, "centro": centro, "alto": alto, "vs": vs})
+        faces.append({"normal": normal, "centro": centro, "alto": alto, "vs": vs})
     numerar(faces)
 
-    # d4: valor por vértice
-    vertices_d4 = []
-    if TIPO == "d4":
-        for v in bm.verts:
-            vertices_d4.append(v.co.copy())
+    vertices_d4 = [v.co.copy() for v in bm.verts] if TIPO == "d4" else []
 
-    # chanfro das arestas (preto)
-    chanfro = 0.04 if ESTILO == "ornamentado" else 0.06
-    bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=chanfro, segments=3, affect="EDGES", profile=0.5)
+    bmesh.ops.bevel(bm, geom=list(bm.edges) + list(bm.verts), offset=FAM["chanfro"], segments=FAM["segmentos"], affect="EDGES", profile=0.5)
     bm.faces.ensure_lookup_table()
-    # as faces grandes são as originais
     grandes = []
     for f in bm.faces:
         for info in faces:
-            if f.normal.dot(info["normal"]) > 0.9999 and abs((f.calc_center_median() - info["centro"]).dot(info["normal"])) < 0.02 and f.calc_area() > 0.05:
+            if f.normal.dot(info["normal"]) > 0.9999 and abs((f.calc_center_median() - info["centro"]).dot(info["normal"])) < 0.02 and f.calc_area() > 0.03:
                 grandes.append((f, info))
                 break
+    assert len(grandes) == lados, (len(grandes), lados)
     for f in bm.faces:
         f.material_index = 0
-    # recuo da face colorida
     fs = [f for f, _ in grandes]
-    res = bmesh.ops.inset_individual(bm, faces=fs, thickness=0.018 if ESTILO == "ornamentado" else 0.05, depth=-0.012 if ESTILO == "ornamentado" else -0.03, use_even_offset=True)
+    if FAM["recuo"]:
+        bmesh.ops.inset_individual(bm, faces=fs, thickness=FAM["recuo"][0], depth=FAM["recuo"][1], use_even_offset=True)
     for f in fs:
         f.material_index = 1
 
-    # UV no atlas
     colunas = math.ceil(math.sqrt(lados))
     linhas = math.ceil(lados / colunas)
-    atlas = Image.new("L", (colunas * CELULA, linhas * CELULA), 0)
+    atlas = Image.new("RGB", (colunas * CELULA, linhas * CELULA), (0, 0, 0))
+    altura = Image.new("L", (colunas * CELULA, linhas * CELULA), 255)
     uv = bm.loops.layers.uv.new("UVMap")
     for f in bm.faces:
         for loop in f.loops:
@@ -329,55 +480,50 @@ def montar():
         lado = alto.cross(n)
         centro = f.calc_center_median()
         r = max((v.co - centro).length for v in f.verts) * 1.02
+
         def local(p):
-            d = p - centro
-            return d.dot(lado) / r, d.dot(alto) / r
+            dd = p - centro
+            return dd.dot(lado) / r, dd.dot(alto) / r
         pts = [local(v.co) for v in f.verts]
         px = [(L / 2 + x * L / 2, L / 2 - y * L / 2) for x, y in pts]
         rin = min(dist_ponto_reta((L / 2, L / 2), px[i], px[(i + 1) % len(px)]) for i in range(len(px)))
-        rotulo = str(info["valor"])
+        valor = info["valor"]
+        rotulo = str(valor)
         if TIPO == "d10":
-            rotulo = str(info["valor"] % 10)
+            rotulo = f"{valor % 10}0" if DEZENAS else str(valor % 10)
         rot_d4 = None
         if TIPO == "d4":
             rot_d4 = []
             for v in info["vs"]:
                 j = min(range(4), key=lambda i: (vertices_d4[i] - v).length)
-                x, y = local(info["centro"] + (v - info["centro"]) * 0.52)
-                g = math.atan2(x, y)
-                rot_d4.append((L / 2 + x * L / 2, L / 2 - y * L / 2, g, str(j + 1)))
-        pintor = pintar_ornamentado if ESTILO == "ornamentado" else pintar_pavor
-        celula = pintor(px, info["valor"], rotulo, rin, rot_d4).resize((CELULA, CELULA), Image.LANCZOS)
+                x, y = local(info["centro"] + (v - info["centro"]) * 0.5)
+                rot_d4.append((L / 2 + x * L / 2, L / 2 - y * L / 2, math.atan2(x, y), str(j + 1)))
+        cor, alt = FAM["pintor"](px, rotulo, rin, rot_d4, 1000 + k)
         cx, cy = k % colunas, k // colunas
-        atlas.paste(celula, (cx * CELULA, cy * CELULA))
+        atlas.paste(cor.resize((CELULA, CELULA), Image.LANCZOS), (cx * CELULA, cy * CELULA))
+        altura.paste(alt.resize((CELULA, CELULA), Image.LANCZOS), (cx * CELULA, cy * CELULA))
         for loop in f.loops:
             x, y = local(loop.vert.co)
-            u = (cx + 0.5 + x / 2) / colunas
-            v = 1 - (cy + 0.5 - y / 2) / linhas
-            loop[uv].uv = (u, v)
+            loop[uv].uv = ((cx + 0.5 + x / 2) / colunas, 1 - (cy + 0.5 - y / 2) / linhas)
 
     malha = bpy.data.meshes.new(TIPO)
     bm.to_mesh(malha)
     bm.free()
-    obj = bpy.data.objects.new(f"{TIPO}-{ESTILO}", malha)
+    obj = bpy.data.objects.new(NOME, malha)
     bpy.context.scene.collection.objects.link(obj)
-    for p in malha.polygons:
-        p.use_smooth = False
 
-    # mapas: cor (máscara), relevo -> normal
-    nome = f"{TIPO}-{ESTILO}"
-    atlas.save(f"{SAIDA}/{nome}-mascara.png")
-    alt = np.asarray(atlas.filter(ImageFilter.GaussianBlur(1.6)), dtype=np.float32) / 255.0
+    atlas.save(f"{SAIDA}/{NOME}-cor.png")
+    alt = np.asarray(altura.filter(ImageFilter.GaussianBlur(1.2)), dtype=np.float32) / 255.0
     gy, gx = np.gradient(alt)
-    forca = 5.0 if ESTILO == "ornamentado" else 9.0
+    forca = FAM["relevo"]
     nx, ny, nz = -gx * forca, gy * forca, np.ones_like(alt)
     comp = np.sqrt(nx * nx + ny * ny + nz * nz)
     normal = np.stack([nx / comp, ny / comp, nz / comp], axis=-1) * 0.5 + 0.5
-    Image.fromarray((normal * 255).astype(np.uint8), "RGB").save(f"{SAIDA}/{nome}-normal.png")
+    mapa = Image.fromarray((normal * 255).astype(np.uint8), "RGB")
+    mapa.resize((mapa.width // 2, mapa.height // 2), Image.LANCZOS).save(f"{SAIDA}/{NOME}-normal.png")
 
-    materiais(obj, nome)
+    materiais(obj)
 
-    # metadados: normal e alto por valor, no Y-up do glTF (x, z, -y)
     gl = lambda v: [round(v.x, 5), round(v.z, 5), round(-v.y, 5)]
     meta = {"lados": lados, "faces": [{"valor": f["valor"], "normal": gl(f["normal"]), "alto": gl(f["alto"])} for f in faces]}
     if TIPO == "d4":
@@ -386,84 +532,59 @@ def montar():
     return obj, faces
 
 
-def materiais(obj, nome):
+def materiais(obj):
     corpo = bpy.data.materials.new("corpo")
     corpo.use_nodes = True
     b = corpo.node_tree.nodes["Principled BSDF"]
+    cor_corpo, metal, aspereza = FAM["corpo"]
+    b.inputs["Base Color"].default_value = (*cor_corpo, 1)
+    b.inputs["Metallic"].default_value = metal
+    b.inputs["Roughness"].default_value = aspereza
     face = bpy.data.materials.new("face")
     face.use_nodes = True
     nt = face.node_tree
     p = nt.nodes["Principled BSDF"]
+    p.inputs["Metallic"].default_value = FAM["face"][0]
+    p.inputs["Roughness"].default_value = FAM["face"][1]
     img = nt.nodes.new("ShaderNodeTexImage")
-    img.image = bpy.data.images.load(f"{SAIDA}/{nome}-mascara.png")
+    img.image = bpy.data.images.load(f"{SAIDA}/{NOME}-cor.png")
     nm = nt.nodes.new("ShaderNodeTexImage")
-    nm.image = bpy.data.images.load(f"{SAIDA}/{nome}-normal.png")
+    nm.image = bpy.data.images.load(f"{SAIDA}/{NOME}-normal.png")
     nm.image.colorspace_settings.name = "Non-Color"
     nmap = nt.nodes.new("ShaderNodeNormalMap")
     nt.links.new(nm.outputs["Color"], nmap.inputs["Color"])
     nt.links.new(nmap.outputs["Normal"], p.inputs["Normal"])
-    cor = tuple(int(COR[i:i + 2], 16) / 255 for i in (1, 3, 5))
-    srgb = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-    linear = tuple(srgb(c) for c in cor) + (1,)
-    if ESTILO == "ornamentado":
-        b.inputs["Base Color"].default_value = (0.006, 0.006, 0.007, 1)
-        b.inputs["Roughness"].default_value = 0.28
-        p.inputs["Roughness"].default_value = 0.42
-        mult = nt.nodes.new("ShaderNodeMix")
-        mult.data_type = "RGBA"
-        mult.blend_type = "MULTIPLY"
-        mult.inputs["Factor"].default_value = 1
-        nt.links.new(img.outputs["Color"], mult.inputs["A"])
-        mult.inputs["B"].default_value = linear
-        nt.links.new(mult.outputs["Result"], p.inputs["Base Color"])
-    else:
-        # metal escovado; vãos escuros pela máscara; respingos vermelhos
-        b.inputs["Base Color"].default_value = (0.55, 0.55, 0.57, 1)
-        b.inputs["Metallic"].default_value = 1
-        b.inputs["Roughness"].default_value = 0.38
-        p.inputs["Metallic"].default_value = 1
-        p.inputs["Roughness"].default_value = 0.4
-        nt.links.new(img.outputs["Color"], p.inputs["Base Color"])
+    nt.links.new(img.outputs["Color"], p.inputs["Base Color"])
     obj.data.materials.append(corpo)
     obj.data.materials.append(face)
+    return img, p
 
 
-def respingos_pavor(nome):
-    """Respingos vermelhos por cima da máscara do pavor -> textura de cor (RGB)."""
-    m = Image.open(f"{SAIDA}/{nome}-mascara.png").convert("L")
-    metal = np.asarray(m, dtype=np.float32) / 255
-    base_metal = np.array([0.72, 0.71, 0.70])
-    vao = np.array([0.06, 0.05, 0.05])
-    rgb = vao[None, None] * (1 - metal[..., None]) + base_metal[None, None] * metal[..., None]
-    sangue = Image.new("L", m.size, 0)
-    d = ImageDraw.Draw(sangue)
-    rnd = random.Random(13)
-    for _ in range(int(m.size[0] * m.size[1] / 2600)):
-        x, y = rnd.uniform(0, m.size[0]), rnd.uniform(0, m.size[1])
-        r = rnd.uniform(2, 12)
-        d.ellipse((x - r, y - r, x + r, y + r), fill=255)
-        for _ in range(rnd.randint(1, 5)):
-            a = rnd.uniform(0, 6.28)
-            l = rnd.uniform(r, r * 4)
-            d.line((x, y, x + math.cos(a) * l, y + math.sin(a) * l), fill=255, width=max(1, int(r / 3)))
-    s = np.asarray(sangue.filter(ImageFilter.GaussianBlur(0.8)), dtype=np.float32)[..., None] / 255
-    vermelho = np.array([0.62, 0.03, 0.05])
-    rgb = rgb * (1 - s) + vermelho[None, None] * s
-    Image.fromarray((rgb * 255).astype(np.uint8), "RGB").save(f"{SAIDA}/{nome}-cor.png")
-    return f"{SAIDA}/{nome}-cor.png"
+def tingir_para_previa(obj):
+    """Só na prévia: multiplica a máscara do ornamentado pela cor (no site, a cor vem do estilo)."""
+    nt = obj.data.materials[1].node_tree
+    img = next(n for n in nt.nodes if n.type == "TEX_IMAGE" and n.image.filepath.endswith("-cor.png"))
+    p = nt.nodes["Principled BSDF"]
+    mult = nt.nodes.new("ShaderNodeMix")
+    mult.data_type = "RGBA"
+    mult.blend_type = "MULTIPLY"
+    mult.inputs["Factor"].default_value = 1
+    srgb = lambda c: c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+    mult.inputs["B"].default_value = tuple(srgb(x) for x in cor_rgb(COR_PREVIA)) + (1,)
+    nt.links.new(img.outputs["Color"], mult.inputs["A"])
+    nt.links.new(mult.outputs["Result"], p.inputs["Base Color"])
+    return lambda: nt.links.new(img.outputs["Color"], p.inputs["Base Color"])
 
 
 # ---------------------------------------------------------------- prévia e exportação
 
 
 def mostrar_valor(obj, faces, valor):
-    """Gira o objeto para o valor ficar de frente para a câmera (eixo -Y do Blender)."""
     from mathutils import Quaternion
     f = next(x for x in faces if x["valor"] == valor)
     frente = Vector((0, -1, 0))
     q = f["normal"].rotation_difference(frente)
     alto = q @ f["alto"]
-    # endireita em volta do eixo de visão, com uma leve inclinação para mostrar volume
     ang = math.atan2(alto.x, alto.z)
     q = Quaternion(frente, ang) @ q
     q = Quaternion((1, 0, 0), math.radians(-14)) @ Quaternion((0, 0, 1), math.radians(18)) @ q
@@ -475,15 +596,13 @@ def cena_de_previa():
     cena = bpy.context.scene
     cena.render.engine = "CYCLES"
     cena.cycles.device = "CPU"
-    cena.cycles.samples = 48
+    cena.cycles.samples = 32
     cena.cycles.use_denoising = True
-    cena.render.resolution_x = 640
-    cena.render.resolution_y = 640
-    cena.render.film_transparent = False
+    cena.render.resolution_x = 420
+    cena.render.resolution_y = 420
     mundo = bpy.data.worlds.new("mundo")
     mundo.use_nodes = True
     mundo.node_tree.nodes["Background"].inputs["Color"].default_value = (0.05, 0.045, 0.04, 1)
-    mundo.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0
     cena.view_settings.view_transform = "Standard"
     cena.world = mundo
     cam = bpy.data.cameras.new("cam")
@@ -503,25 +622,24 @@ def cena_de_previa():
         cena.collection.objects.link(lo)
 
 
+NOME = f"{TIPO}{'-dezenas' if DEZENAS else ''}-{ESTILO}"
+
 if __name__ == "__main__":
     import os
     os.makedirs(SAIDA, exist_ok=True)
     obj, faces = montar()
-    nome = f"{TIPO}-{ESTILO}"
-    if ESTILO == "pavor":
-        cor = respingos_pavor(nome)
-        face = obj.data.materials[1]
-        no = next(n for n in face.node_tree.nodes if n.type == "TEX_IMAGE" and "mascara" in n.image.filepath)
-        no.image = bpy.data.images.load(cor)
-    cena_de_previa()
-    valor_previa = int(sys.argv[4]) if len(sys.argv) > 4 else len(faces)
-    mostrar_valor(obj, faces, valor_previa)
-    bpy.context.scene.render.filepath = f"{SAIDA}/{nome}-previa.png"
-    bpy.ops.render.render(write_still=True)
-    # exporta parado na orientação de origem
+    if not SEM_PREVIA:
+        desfazer = tingir_para_previa(obj) if ESTILO == "ornamentado" else None
+        cena_de_previa()
+        mostrar_valor(obj, faces, VALOR_PREVIA or len(faces))
+        bpy.context.scene.render.filepath = f"{SAIDA}/{NOME}-previa.png"
+        bpy.ops.render.render(write_still=True)
+        if desfazer:
+            desfazer()
+    obj.rotation_mode = "QUATERNION"
     obj.rotation_quaternion = (1, 0, 0, 0)
     bpy.ops.object.select_all(action="DESELECT")
     obj.select_set(True)
     bpy.context.view_layer.objects.active = obj
-    bpy.ops.export_scene.gltf(filepath=f"{SAIDA}/{nome}.glb", use_selection=True, export_extras=True, export_image_format="AUTO")
-    print("ok", nome)
+    bpy.ops.export_scene.gltf(filepath=f"{SAIDA}/{NOME}.glb", use_selection=True, export_extras=True, export_image_format="JPEG", export_jpeg_quality=88)
+    print("ok", NOME, os.path.getsize(f"{SAIDA}/{NOME}.glb") // 1024, "KB")
